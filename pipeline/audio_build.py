@@ -1,0 +1,74 @@
+"""Dialogue edit, room-tone bed and SFX stems on the output timeline (48 kHz).
+Outputs work/audio/{dialogue_raw,dialogue,roomtone,sfx}.wav and work/audio/sfx_cues.json"""
+import os, sys, json, subprocess, numpy as np, soundfile as sf
+from scipy.signal import butter, sosfiltfilt
+sys.path.insert(0, os.path.dirname(__file__))
+SCR = os.environ['SCR']; W = f'{SCR}/work'; A = f'{W}/audio'; os.makedirs(A, exist_ok=True)
+SR = 48000
+T = json.load(open(f'{W}/timeline.json')); L = json.load(open(f'{W}/layout.json'))
+N = int(round(T['total'] * SR))
+_src = {}
+def src(clip):
+    if clip not in _src:
+        x, sr = sf.read(f'{W}/audio48/{clip}.wav', dtype='float32'); assert sr == SR
+        _src[clip] = x.mean(1) if x.ndim > 1 else x
+    return _src[clip]
+def fade(n, kind='in'):
+    t = np.linspace(0, 1, n, dtype=np.float32); c = np.sin(t * np.pi / 2) ** 2      # equal-power-ish raised sine
+    return c if kind == 'in' else c[::-1]
+
+# ---------------- dialogue placement ----------------
+dia = np.zeros(N, np.float32); speech = np.zeros(N, bool)
+FADE_IN = {'default': .025}; FADE_OUT = {'default': .060, 'S07a': .012}
+for p in T['pieces']:
+    x = src(p['clip']); a, b = int(round(p['a_in'] * SR)), int(round(p['a_out'] * SR))
+    seg = x[a:b].copy()
+    fi = int(FADE_IN['default'] * SR); fo = int(FADE_OUT.get(p['id'], FADE_OUT['default']) * SR)
+    seg[:fi] *= fade(fi, 'in'); seg[-fo:] *= fade(fo, 'out')
+    o = int(round(p['tl_in'] * SR)); dia[o:o + len(seg)] += seg
+sf.write(f'{A}/dialogue_raw.wav', dia, SR, subtype='FLOAT')
+
+# ---------------- pause attenuation (breaths / mouth noise between phrases) ----------------
+# speech regions from the aligned captions (char times) refined with the energy envelope of the edited track
+hop = int(.01 * SR); nh = N // hop
+sos = butter(4, 90, 'hp', fs=SR, output='sos')
+e = 20 * np.log10(np.sqrt((sosfiltfilt(sos, dia)[:nh * hop].reshape(nh, hop) ** 2).mean(1)) + 1e-9)
+nf = np.percentile(e[e > -90], 10)
+loud = e > nf + 17
+active = np.zeros(nh, bool)
+for c in T['captions']:
+    t0 = c['chars'][0]['t'] - .12; t1 = c['t1'] + .10
+    active[max(0, int(t0 / .01)):min(nh, int(t1 / .01))] = True
+active |= loud & np.convolve(active, np.ones(41), 'same').astype(bool)     # extend into adjacent voiced energy
+# hangover / pre-roll so word onsets & tails are never touched
+k = np.ones(9); act = np.convolve(active.astype(float), k, 'same') > 0
+gain_db = np.where(act, 0.0, -10.0)
+# smooth gain (40 ms) and upsample
+g = np.convolve(gain_db, np.ones(4) / 4, 'same'); g = np.repeat(10 ** (g / 20), hop)
+g = np.concatenate([g, np.full(N - len(g), g[-1])])
+dia_g = dia * g.astype(np.float32)
+sf.write(f'{A}/dialogue_gated.wav', dia_g, SR, subtype='FLOAT')
+
+# ---------------- room-tone bed (seamless, from the quietest windows of several takes) ----------------
+windows = [('C139', 40.90), ('C140', 25.40), ('C141', 18.30), ('C138', 89.75), ('C142', 212.15)]
+pieces = []
+for clip, t in windows:
+    x = src(clip)[int(t * SR):int((t + 2.0) * SR)].copy()
+    x -= x.mean(); pieces.append(x)
+xf = int(.4 * SR); bed = pieces[0]
+for pc in pieces[1:]:
+    bed = np.concatenate([bed[:-xf], bed[-xf:] * fade(xf, 'out') + pc[:xf] * fade(xf, 'in'), pc[xf:]])
+reps = int(np.ceil(N / (len(bed) - xf))) + 1; rt = bed
+for _ in range(reps):
+    rt = np.concatenate([rt[:-xf], rt[-xf:] * fade(xf, 'out') + bed[:xf] * fade(xf, 'in'), bed[xf:]])
+rt = sosfiltfilt(butter(2, 70, 'hp', fs=SR, output='sos'), rt[:N]).astype(np.float32)
+sf.write(f'{A}/roomtone.wav', rt * .55, SR, subtype='FLOAT')     # ~-5 dB under the native floor: fills gaps, never noticeable
+
+# ---------------- dialogue processing chain (ffmpeg) ----------------
+chain = ('highpass=f=75:poles=2,'
+         'equalizer=f=260:t=q:w=1.0:g=-2.0,equalizer=f=4300:t=q:w=1.2:g=1.6,equalizer=f=11000:t=q:w=0.8:g=1.0,'
+         'deesser=i=0.35:m=0.5:f=0.5,'
+         'acompressor=threshold=-26dB:ratio=2.6:attack=6:release=140:knee=4:makeup=1,'
+         'alimiter=limit=0.89:attack=3:release=60:level=false')
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{A}/dialogue_gated.wav', '-af', chain, '-ar', str(SR), '-c:a', 'pcm_f32le', f'{A}/dialogue.wav'], check=True)
+print('dialogue + roomtone built; noise floor', round(float(nf), 1), 'dB; attenuated pause time', round(float((~act).sum() * .01), 1), 's')
