@@ -91,7 +91,8 @@ if bgm_path != 'none':
     bgm = fit_bgm(bgm_path)
     bgm *= 10 ** ((-17.0 - lufs(bgm)) / 20)                    # nominal (un-ducked) music level ≈ dialogue level
     first_word = T['captions'][0]['t0']; endc = L['end_card_t']
-    chap = [c['t'] + .46 for c in L['chapters']]
+    SL = [c for c in L['chapters'] if c['id'] not in ('slide:title', 'slide:end')]   # chapter + map slides
+    chap = [c['t0'] + .46 for c in SL]
     def lp_fn(t):                                            # intro & outro low-pass
         if t < first_word - .15: return 380.0
         if t < first_word + 1.0:
@@ -108,7 +109,7 @@ if bgm_path != 'none':
     # ducking: -20 dB under speech, breathe to -9 dB in pauses, -5 dB on full-screen transitions with no speech
     tgt = np.where(act, -20.0, -9.0)
     tt = np.arange(nh) * hop / SR
-    for c in L['chapters']: tgt[(tt > c['t']) & (tt < c['t'] + 1.4) & ~act] = -5.0
+    for c in SL: tgt[(tt > c['t0']) & (tt < c['t1']) & ~act] = -5.0
     tgt[tt < first_word - .2] = -4.0; tgt[(tt > endc + .2) & ~act] = -3.0
     g = envelope_db(tgt, attack=.12, release=.45)
     gs = np.repeat(10 ** (g / 20), hop); gs = np.concatenate([gs, np.full(N - len(gs), gs[-1])])[:, None]
@@ -116,12 +117,18 @@ if bgm_path != 'none':
     fade_out = np.clip((N - np.arange(N)) / (1.6 * SR), 0, 1)[:, None] ** 1.5
     mix = mix + bgm * gs * fade_in * fade_out
 sf.write(f'{A}/mix_pre.wav', mix.astype(np.float32), SR, subtype='FLOAT')
-# two-pass loudness normalisation to -14 LUFS integrated, -1 dBTP
-m = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', f'{A}/mix_pre.wav', '-af', 'loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json', '-f', 'null', '-'],
-                   capture_output=True, text=True).stderr
-js = json.loads(m[m.rindex('{'):m.rindex('}') + 1])
-f2 = (f"loudnorm=I=-14:TP=-1.0:LRA=11:measured_I={js['input_i']}:measured_TP={js['input_tp']}:measured_LRA={js['input_lra']}:"
-      f"measured_thresh={js['input_thresh']}:offset={js['target_offset']}:linear=true:print_format=summary")
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{A}/mix_pre.wav', '-af', f2, '-ar', str(SR), '-c:a', 'pcm_s24le', out_path], check=True)
-r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', out_path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
-print('\n'.join([l for l in r.splitlines() if any(k in l for k in ('I:', 'LRA:', 'Peak:'))][-3:]))
+# loudness: linear gain to -14 LUFS integrated, then a 4x-oversampled peak limiter so true peak stays <= -1 dBTP
+def measure(path):
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    import re
+    return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1]), float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', r)[-1])
+gain = 0.0
+for it in range(3):
+    sf.write(f'{A}/mix_gain.wav', (mix * 10 ** (gain / 20)).astype(np.float32), SR, subtype='FLOAT')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{A}/mix_gain.wav', '-af',
+                    'aresample=192000,alimiter=limit=0.85:attack=0.8:release=60:level=false:latency=1,aresample=48000',
+                    '-ar', str(SR), '-c:a', 'pcm_s24le', out_path], check=True)
+    I, TP = measure(out_path)
+    print(f'pass {it}: gain {gain:+.2f} dB -> {I:.2f} LUFS, true peak {TP:.2f} dBTP')
+    if abs(I + 14.0) < .1 and TP <= -1.0: break
+    gain += -14.0 - I

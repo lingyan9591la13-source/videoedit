@@ -17,8 +17,8 @@
   /* ================= S01a 「各位委員好，我是…孔令妍」 (close-up, speaker right) ================= */
   tb({ shot: 'S01a', tin: U('S01', 1)[0] - .05, tout: END('S01a'), x: 110, y: 286, w: 760,
     html: `${K('APPLICANT', '申請人')}${G(22)}
-      <div class="h1" ${wp(CH('S01', 1, '孔') - .12, .6)} style="font-size:136px;letter-spacing:.1em">孔令妍</div>
-      <div class="en" data-fx="rise" ${at(CH('S01', 1, '孔') + .15)} style="margin-top:10px">Ling-Yen Kung</div>${G(26)}
+      <div class="h1" ${wp(U('S01', 1)[0] + .12, .65)} style="font-size:136px;letter-spacing:.1em">孔令妍</div>
+      <div class="en" data-fx="rise" ${at(U('S01', 1)[0] + .4)} style="margin-top:10px">Ling-Yen Kung</div>${G(26)}
       <div class="bd" data-fx="rise" ${at(CH('S01', 1, '陽'))}>國立陽明交通大學</div>
       <div class="bd" data-fx="rise" ${at(CH('S01', 1, '百'))}>百川學士學位學程　<span class="wine" ${mk(CH('S01', 1, '大', 1))}>大三</span></div>` });
 
@@ -79,7 +79,7 @@
       <div class="row" style="gap:40px">${OK('保留學籍', CH('S03', 2, '保'))}${OK('線上完成專題', CH('S03', 2, '線'))}</div>` });
   tb({ shot: 'S03', tin: U('S03', 3)[0] - .12, tout: U('S03', 5)[0] - .1, x: 104, y: 190, w: 860,
     html: `${K('WEST COAST', '美西見學站')}${G(22)}
-      <div class="row" style="align-items:baseline;gap:14px"><div class="big" data-count="101" ${at(CH('S03', 3, '天') - .7)} data-dur="1.0">0</div><div class="h2">天</div>
+      <div class="row" data-fx="rise" ${at(CH('S03', 3, '天') - .7)} style="align-items:baseline;gap:14px"><div class="big" data-count="101" ${at(CH('S03', 3, '天') - .7)} data-dur="1.0">0</div><div class="h2">天</div>
         <div class="sm" style="margin-left:14px;font-family:var(--num);font-size:28px">2027/09/11 – 12/20</div></div>${G(18)}
       <div data-fx="rise" ${at(U('S03', 4)[0])}><div class="lat" ${wp(U('S03', 4)[0], .8)} style="font-size:74px">UC Santa Barbara</div>
         <div class="h3" style="font-size:52px;margin-top:6px">加州大學聖塔芭芭拉分校</div></div>${G(20)}
@@ -136,7 +136,7 @@
     html: `${K('ADVISOR · RUTGERS', '指導')}${G(24)}
       <div class="lat" ${wp(U('S04', 4)[0] + .1, .8)} style="font-size:54px">Prof. Dennis M. Patterson</div>
       <div class="bd" data-d=".3" style="margin-top:10px">法學暨法哲學講座教授</div>${G(26)}
-      <div class="row" style="align-items:baseline;gap:14px"><div class="big" data-count="107" ${at(CH('S04', 4, '天') - .95)} data-dur="1.0">0</div><div class="h2">天</div></div>
+      <div class="row" data-fx="rise" ${at(CH('S04', 4, '天') - .95)} style="align-items:baseline;gap:14px"><div class="big" data-count="107" ${at(CH('S04', 4, '天') - .95)} data-dur="1.0">0</div><div class="h2">天</div></div>
       <div class="sm" style="font-family:var(--num);font-size:28px;margin-top:10px">2027/12/21 – 2028/04/05</div>` });
   tb({ shot: 'S04', tin: U('S04', 5)[0] - .1, tout: END('S04'), x: 104, y: 230, w: 800,
     html: `${K('FOCUS', '聚焦')}${G(24)}
@@ -214,12 +214,12 @@
   /* ================= S07c 八場 · 480 人 (close-up, speaker centre → numbers either side) ================= */
   tb({ shot: 'S07c', tin: U('S07', 2)[0] - .1, tout: END('S07c'), x: 90, y: 300, w: 560,
     html: `${K('OUTREACH', '返國成果 02')}${G(20)}
-      <div class="row" style="align-items:baseline;gap:14px"><div class="big" style="font-size:200px" data-count="8" ${at(CH('S07', 2, '八') - .3)} data-dur=".7">0</div><div class="h2">場</div></div>
+      <div class="row" data-fx="rise" ${at(CH('S07', 2, '八') - .3)} style="align-items:baseline;gap:14px"><div class="big" style="font-size:200px" data-count="8" ${at(CH('S07', 2, '八') - .3)} data-dur=".7">0</div><div class="h2">場</div></div>
       <div class="bd" data-fx="rise" ${at(CH('S07', 2, '演'))}>演講</div>
       <div class="bd" data-fx="rise" ${at(CH('S07', 2, '模'))}><span ${mk(CH('S07', 2, '模') + .1, .6)}>模擬國民法官工作坊</span></div>` });
   tb({ shot: 'S07c', tin: U('S07', 3)[0] - .1, tout: END('S07c'), x: 1300, y: 300, w: 560, right: true, enter: 'right',
     html: `<div style="display:flex;justify-content:flex-end">${K('REACH', '觸及')}</div>${G(20)}
-      <div class="row" style="align-items:baseline;gap:10px;justify-content:flex-end"><div class="big" style="font-size:110px">≥</div><div class="big" style="font-size:200px" data-count="480" ${at(U('S07', 3)[0] + .1)} data-dur="1.2">0</div></div>
+      <div class="row" data-fx="rise" ${at(U('S07', 3)[0])} style="align-items:baseline;gap:10px;justify-content:flex-end"><div class="big" style="font-size:110px">≥</div><div class="big" style="font-size:200px" data-count="480" ${at(U('S07', 3)[0] - .05)} data-dur=".6">0</div></div>
       <div class="h2" style="font-size:56px">人次</div>` });
 
   /* ================= S07d 論文發表 → 主動交流 (speaker right → type left) ================= */
@@ -255,11 +255,11 @@
   hero({ shot: 'S08b', tin: CH('S08', 4, '跨') - .15, tout: U('S08', 5)[0] + .05,
     items: [{ text: '跨出', x: 770, y: 150, size: 168, align: 'right', stagger: .08, outDir: -1 },
             { text: '這一步', x: 1170, y: 150, size: 168, align: 'left', tin: CH('S08', 4, '這') - .12, stagger: .08, outDir: 1 }],
-    kicker: { html: '圓夢基金　正是關鍵', x: 960, y: 70, align: 'center', tin: U('S08', 4)[0] + .2 } });
+    kicker: { html: '圓夢基金　正是關鍵', x: 770, y: 92, align: 'right', tin: U('S08', 4)[0] + .2 } });
   hero({ shot: 'S08b', tin: CH('S08', 5, '法') - .15, tout: END('S08b'),
     items: [{ text: '法律 ×', x: 770, y: 150, size: 160, align: 'right', stagger: .07, outDir: -1 },
             { text: '腦科學', x: 1170, y: 150, size: 160, align: 'left', tin: CH('S08', 5, '腦') - .12, stagger: .07, outDir: 1 }],
-    kicker: { html: '連結兩個世界的實踐者', x: 960, y: 70, align: 'center', tin: U('S08', 5)[0] + .1 } });
+    kicker: { html: '連結兩個世界的實踐者', x: 770, y: 92, align: 'right', tin: U('S08', 5)[0] + .1 } });
 
   /* ================= S08c 帶回我國 → 謝謝委員 (speaker right → type left) ================= */
   tb({ shot: 'S08c', tin: U('S08', 6)[0] - .02, tout: U('S08', 7)[0] + .05, x: 96, y: 250, w: 760, enter: 'left',

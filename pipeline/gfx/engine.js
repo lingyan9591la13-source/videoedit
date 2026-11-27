@@ -264,7 +264,7 @@
     slideEls.push({ s, el, animate, render, parts: [...el.querySelectorAll('[data-k]')] });
     return el;
   }
-  const PROGRESS = (cur) => `<div class="prog abs" style="left:168px;bottom:120px">${['01 破題與實績', '02 海外連結', '03 企劃內容', '04 企劃成果']
+  const PROGRESS = (cur) => `<div class="prog abs" style="left:168px;bottom:196px">${['01 破題與實績', '02 海外連結', '03 企劃內容', '04 企劃成果']
     .map((l, i) => `<div class="pi ${i + 1 === cur ? 'on' : i + 1 < cur ? 'done' : ''}" data-pi="${i}"><div class="pb"><i></i></div><span>${l}</span></div>`).join('')}</div>`;
   // title slide
   slide('slide:title', `
@@ -325,10 +325,11 @@
           p.style.transform = `translateY(${((1 - k) * 105).toFixed(2)}%)`; p.style.opacity = 1;
         } else if (p.classList.contains('rule')) {
           p.style.transform = `scaleX(${E.inOutCubic(prog(t, at, .7)).toFixed(4)})`; p.style.opacity = 1;
-        } else if (p.tagName === 'g') {                                 // line-art icon draws itself
+        } else if (p.tagName === 'g') {                                 // line-art icon draws itself (done well before the slide leaves)
+          const ai = s.t0 + .15 + (o.animate === 'title' ? (i - 6) * .2 : 0);
           for (const pth of p.querySelectorAll('path,circle,line,polyline,rect,ellipse')) {
             if (pth._len == null) { pth._len = pth.getTotalLength ? pth.getTotalLength() : 60; pth.style.strokeDasharray = `${pth._len} ${pth._len}`; }
-            pth.style.strokeDashoffset = (pth._len * (1 - E.inOutCubic(prog(t, at, 1.3)))).toFixed(2);
+            pth.style.strokeDashoffset = (pth._len * (1 - E.inOutCubic(prog(t, ai, o.animate === 'title' ? 1.15 : .9)))).toFixed(2);
           }
         } else {
           p.style.opacity = k.toFixed(4); p.style.transform = `translateX(${((1 - k) * 46).toFixed(2)}px)`;
@@ -359,6 +360,28 @@
     renderSlides(t);
   };
   window.G = { beat, hero, icon, U, CH, SH, E, prog, clamp, lerp, grain: grainURL, slide, SLIDES };
+  /* sound-design hooks: every animated event with its time, so SFX can be placed frame-accurately */
+  window.cueList = function () {
+    const ev = [];
+    for (const b of beats) {
+      if (b.custom) { ev.push({ t: b.tin, type: 'hero' }); continue; }
+      if (!b.el.classList.contains('front')) continue;
+      ev.push({ t: b.tin, type: 'block' });
+      for (const k of b.el.querySelectorAll('[data-at]')) {
+        const t = +k.dataset.at; if (!(t > b.tin + .15 && t < b.tout - .2)) continue;
+        if (k.hasAttribute('data-count')) ev.push({ t, type: 'count' });
+        else if (k.classList.contains('ok')) ev.push({ t, type: 'check' });
+        else if (k.classList.contains('it')) ev.push({ t, type: 'item' });
+        else if (k.hasAttribute('data-draw')) ev.push({ t, type: 'draw' });
+        else if (k.dataset.fx === 'pop') ev.push({ t, type: 'pop' });
+        else ev.push({ t, type: 'rise' });
+      }
+      for (const k of b.el.querySelectorAll('[data-mark]')) ev.push({ t: +k.dataset.mark, type: 'mark' });
+      for (const k of b.el.querySelectorAll('[data-uline]')) ev.push({ t: +k.dataset.uline, type: 'mark' });
+      for (const k of b.el.querySelectorAll('[data-wipe]')) ev.push({ t: +k.dataset.wipe, type: 'wipe' });
+    }
+    return ev.sort((a, b) => a.t - b.t);
+  };
   /* is anything drawn on this layer at time t? (lets the renderer skip empty frames) */
   window.layerBusy = function (layer) {
     for (const el of document.querySelectorAll('.' + layer)) {

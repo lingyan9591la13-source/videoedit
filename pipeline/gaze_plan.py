@@ -11,15 +11,8 @@ THR = 0.040          # rolling RMS deviation (eye widths) ≈ 3.5° of eye rotat
 STRENGTH = 0.85      # keep 15% of the motion: natural micro-movements survive, no frozen stare
 CAP_X, CAP_Y = 0.12, 0.06
 
-# frames where the face is not visible (full-screen chapter cards, route map, end card)
-hidden = np.zeros(N, bool)
-for c in L['chapters']:
-    a, b = c['t'] + .40, c['t'] + 1.10; hidden[int(a * FPS):int(b * FPS)] = True
-P = {p['id']: p for p in L['pieces']}
-U4 = json.load(open(f'{W}/timeline.json'))['captions']
-s4u2 = [c for c in U4 if c['sec'] == 'S04'][2]['t0']
-hidden[int((P['S04']['tl_in'] - .2 + .45) * FPS):int((s4u2 + .05 - .45) * FPS)] = True
-hidden[int((L['end_card_t'] + .6) * FPS):] = True
+# frames where no single shot is on screen (slides, pushes): never corrected
+hidden = np.array([not (fr['tr'] is None and len(fr['el']) == 1 and fr['el'][0][0] == 'shot') for fr in VC['frames']])
 
 G = {}
 def gz(seg):
@@ -31,7 +24,15 @@ def gz(seg):
     G[seg] = dict(ex=ex, ey=ey, opn=np.nan_to_num(g['opn']), blink=g['blink'], Lr=g['Lr'], Ll=g['Ll'], ok=g['ok'])
     return G[seg]
 
-seg_of = [fr[1] for fr in VC['frames']]; k_of = [fr[2] for fr in VC['frames']]; pid_of = [fr[0] for fr in VC['frames']]
+def prim(fr):
+    e = [x for x in fr['el'] if x[0] == 'shot']
+    return e[0] if e else None
+_pr = [prim(fr) for fr in VC['frames']]
+_last = next(e for e in _pr if e is not None)
+for i, e in enumerate(_pr):                      # slide-only frames borrow the nearest shot (they are masked as hidden anyway)
+    if e is None: _pr[i] = _last
+    else: _last = e
+seg_of = [e[2] for e in _pr]; k_of = [e[3] for e in _pr]; pid_of = [e[1] for e in _pr]
 ex = np.zeros(N); ey = np.zeros(N); opn = np.zeros(N); blink = np.zeros(N); Lr = np.zeros(N); Ll = np.zeros(N); okf = np.zeros(N, bool)
 for f in range(N):
     g = gz(seg_of[f]); k = min(k_of[f], len(g['ex']) - 1)
@@ -39,7 +40,7 @@ for f in range(N):
 
 # rolling score within each shot (never across cuts)
 score = np.zeros(N); active = np.zeros(N, bool)
-bounds = [(int(round(s['tl_start'] * FPS)), int(round(s['tl_end'] * FPS))) for s in L['shots']]
+bounds = [(int(round(s['clean0'] * FPS)), int(round(s['clean1'] * FPS))) for s in L['shots']]
 for a, b in bounds:
     b = min(b, N)
     dev = np.sqrt(ex[a:b] ** 2 + (0.6 * ey[a:b]) ** 2)

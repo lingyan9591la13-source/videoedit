@@ -5,7 +5,9 @@ SCR = os.environ['SCR']; W = f'{SCR}/work'; R = f'{W}/render'
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = f'{REPO}/deliverables'; os.makedirs(D, exist_ok=True)
 which, mix = sys.argv[1], sys.argv[2]
 name = {'og': 'Video_Master_OG.mp4', 'eye': 'Video_Master_EyeToLens.mp4'}[which]
-chunks = [f'{R}/{which}_{c}.mp4' for c in 'abc']
+import glob
+chunks = sorted(glob.glob(f'{R}/{which}_*.mp4'))          # og_a, og_b, og_c1, og_c2 ... in timeline order
+print('chunks:', [os.path.basename(c) for c in chunks])
 lst = f'{R}/{which}_list.txt'
 open(lst, 'w').write(''.join(f"file '{c}'\n" for c in chunks))
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-i', mix,

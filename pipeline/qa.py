@@ -56,13 +56,41 @@ for t in np.arange(0.5, dur - .5, 0.5):
         sim = 1 - np.count_nonzero(h != s) / 64
         if sim > best[0]: best = (sim, t, k + 1)
 say(f'- 最高相似度 {best[0]*100:.0f}%（t={best[1]:.1f}s vs 投影片 {best[2]}）；相同畫面需 ≥ 90%。{"✔ 未使用任何簡報原圖" if best[0] < .9 else "✘ 請檢查"}')
-# 4. framing / extension
-fr = VC['frames']
-x0 = min(f[4] - 960 / f[3] for f in fr); x1 = max(f[4] + 960 / f[3] for f in fr)
-y0 = min(f[5] - 540 / f[3] for f in fr); y1 = max(f[5] + 540 / f[3] for f in fr)
-say('\n## 畫面延伸檢查')
-say(f'- 所有鏡頭裁切範圍：x {x0:.0f}–{x1:.0f}、y {y0:.0f}–{y1:.0f}（原始畫面 0–1920 × 0–1080）')
-say(f'- 生成（外延）像素：0；向下延伸：0 {"✔" if y1 <= 1080 and y0 >= 0 and x0 >= 0 and x1 <= 1920 else "✘"}')
+# 4. framing / extension / levelling (rotated crops must stay inside the original frame)
+import math
+L = json.load(open(f'{W}/layout.json'))
+say('\n## 畫面外延與水平校正')
+bad = 0; ext = [1e9, -1e9, 1e9, -1e9]
+for f in VC['frames']:
+    for e in f['el']:
+        if e[0] != 'shot': continue
+        _, pid, seg, k, sc_, cx, cy, rot = e[:8]
+        a = math.radians(rot)
+        for xo, yo in ((0, 0), (1920, 0), (0, 1080), (1920, 1080)):
+            dx, dy = (xo - 960) / sc_, (yo - 540) / sc_
+            px = cx + math.cos(a) * dx + math.sin(a) * dy; py = cy - math.sin(a) * dx + math.cos(a) * dy
+            ext = [min(ext[0], px), max(ext[1], px), min(ext[2], py), max(ext[3], py)]
+            if px < -.5 or px > 1920.5 or py < -.5 or py > 1080.5: bad += 1
+say(f'- 所有鏡頭（含旋轉校正）的裁切角點落在原始畫面 x {ext[0]:.0f}–{ext[1]:.0f}、y {ext[2]:.0f}–{ext[3]:.0f}；超出原始畫面的角點：{bad} {"✔ 0 個生成像素、無向下延伸" if bad == 0 else "✘"}')
+say('- 水平校正（依椅子立柱量測；+ = 順時針）：' + '、'.join(f"{pid} {f['rot']:.1f}°（殘差 {f['resid']:.1f}°）" for pid, f in L['frame'].items() if f['rot'] or f['resid']))
+# 4b. no lean-to-camera frames: outside moving transitions every shot plays only inside its picture-safe window
+say('\n## 片段頭尾「按鏡頭／往前靠」畫面檢查')
+SH = {x['id']: x for x in T['shots']}
+leak = 0
+for fi, f in enumerate(VC['frames']):
+    if f['tr']: continue
+    for e in f['el']:
+        if e[0] != 'shot': continue
+        sh_ = SH[e[1]]; st = fi / 60 + sh_['src_at_tl0']
+        if st < sh_['safe_in'] - 1e-6 or st > sh_['safe_out'] + 1e-6: leak += 1
+say(f'- 靜止（非轉場）畫面中，超出安全範圍的影格：{leak} {"✔" if leak == 0 else "✘"}（安全範圍外只會在推移轉場中以凍結畫面帶過）')
+for p in T['pieces']:
+    say(f"  - {p['id']} {p['clip']}：可用畫面 {p['safe_in']:.2f}–{p['safe_out']:.2f}s（台詞 {p['a_in']:.2f}–{p['a_out']:.2f}s）")
+# 4c. transitions
+from collections import Counter
+cn = Counter(t['type'] for t in T['transitions'])
+say('\n## 轉場')
+say(f"- 共 {len(T['transitions'])} 個投影片式轉場：" + '、'.join(f'{k} ×{v}' for k, v in cn.items()) + '；全部 cubic in-out 緩動＋180° 快門動態模糊')
 # 5. dialogue splices: discontinuity check in the edited dialogue stem
 say('\n## 對白剪接點檢查')
 x, sr = sf.read(f'{W}/audio/dialogue.wav', dtype='float32'); x = x if x.ndim == 1 else x.mean(1)
