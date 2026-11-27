@@ -187,7 +187,7 @@
   hero({ tin: CH('S06', 0, '雙') - .15, tout: U('S06', 1)[0] + .9, ref: CH('S06', 0, '雙') - .15,
     items: [{ text: '雙向', x: 812, y: 104, size: 176, align: 'right', stagger: .09, outDir: -1 },
             { text: '交流', x: 1108, y: 104, size: 176, align: 'left', tin: CH('S06', 0, '交') - .15, stagger: .09, outDir: 1 }],
-    kicker: { html: '見學重在', x: 806, y: 54, align: 'right', tin: s6 + .1, tout: U('S06', 1)[0] + .9 } });
+    kicker: { html: '見學重在', x: 760, y: 54, align: 'right', tin: s6 + .1, tout: U('S06', 1)[0] + .9 } });
   const s6cardsOut = U('S06', 2)[0] - .1;
   tb({ tin: CH('S06', 1, '西') - .15, tout: s6cardsOut, x: 96, y: 420, w: 600, enter: 'left',
     html: `${K('WEST', '美西')}${G(14)}<div class="lat" style="font-size:110px">UCSB</div><div class="bd" style="margin-top:8px">全英文簡報 <span class="wine" style="font:900 40px var(--num)">×1</span></div>` });
@@ -257,13 +257,13 @@
       <div class="row" data-fx="rise" ${at(U('S08', 3)[0])} style="align-items:baseline;gap:16px;margin-top:6px">
         <div class="lat wine" style="font-size:72px">NT$</div><div class="big" style="font-size:190px" data-count="4400" data-sep="1" ${at(U('S08', 3)[0] + .15)} data-dur="1.2">0</div></div>` });
   hero({ tin: CH('S08', 4, '跨') - .15, tout: U('S08', 5)[0] + .05,
-    items: [{ text: '跨出', x: 965, y: 160, size: 190, align: 'right', stagger: .08 },
-            { text: '這一步', x: 965, y: 360, size: 190, align: 'right', tin: CH('S08', 4, '這') - .12, stagger: .08 }],
-    kicker: { html: '圓夢基金　正是關鍵', x: 905, y: 100, align: 'right', tin: U('S08', 4)[0] + .2, tout: U('S08', 5)[0] + .05 } });
+    items: [{ text: '跨出', x: 870, y: 170, size: 176, align: 'right', stagger: .08 },
+            { text: '這一步', x: 870, y: 356, size: 176, align: 'right', tin: CH('S08', 4, '這') - .12, stagger: .08 }],
+    kicker: { html: '圓夢基金　正是關鍵', x: 860, y: 110, align: 'right', tin: U('S08', 4)[0] + .2, tout: U('S08', 5)[0] + .05 } });
   hero({ tin: CH('S08', 5, '法') - .15, tout: U('S08', 6)[0] - .05,
-    items: [{ text: '法律 ×', x: 965, y: 160, size: 176, align: 'right', stagger: .07 },
-            { text: '腦科學', x: 965, y: 356, size: 176, align: 'right', tin: CH('S08', 5, '腦') - .12, stagger: .07 }],
-    kicker: { html: '連結兩個世界的實踐者', x: 905, y: 100, align: 'right', tin: U('S08', 5)[0] + .1, tout: U('S08', 6)[0] - .05 } });
+    items: [{ text: '法律 ×', x: 870, y: 170, size: 168, align: 'right', stagger: .07 },
+            { text: '腦科學', x: 870, y: 356, size: 168, align: 'right', tin: CH('S08', 5, '腦') - .12, stagger: .07 }],
+    kicker: { html: '連結兩個世界的實踐者', x: 860, y: 110, align: 'right', tin: U('S08', 5)[0] + .1, tout: U('S08', 6)[0] - .05 } });
   tb({ tin: U('S08', 6)[0] - .02, tout: U('S08', 7)[0] + .05, x: 96, y: 250, w: 760, enter: 'left',
     html: `${K('BACK HOME', '帶回我國')}${G(24)}<div class="h1" style="font-size:104px">神經法學</div><div class="h1 wine" style="font-size:104px">帶回我國精進</div>` });
   tb({ tin: U('S08', 7)[0] - .05, tout: window.TL.end_card_t + .3, x: 96, y: 330, w: 760, enter: 'left',

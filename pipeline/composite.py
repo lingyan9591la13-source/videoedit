@@ -91,7 +91,9 @@ def prefetch(f):
 def rgba(path):
     if not os.path.exists(path): return None
     im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
-    if im is None or im.shape[2] != 4: return None
+    if im is None: return None
+    if im.ndim == 3 and im.shape[2] == 3:                    # fully opaque frame (Chromium drops alpha): full-screen card / map / end card
+        return cv2.cvtColor(im, cv2.COLOR_BGR2RGB).astype(np.float32) / 255, np.ones((im.shape[0], im.shape[1], 1), np.float32)
     a = im[..., 3:4].astype(np.float32) / 255
     if a.max() <= 0.002: return None
     return cv2.cvtColor(im[..., :3], cv2.COLOR_BGR2RGB).astype(np.float32) / 255, a
@@ -139,7 +141,7 @@ def main():
         gaze = GazeCorrector()
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080', '-r', '60', '-i', '-',
         '-vf', 'zscale=matrixin=709:rangein=full:matrix=709:range=limited,format=yuv420p',
-        '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-g', '120', '-bf', '3',
+        '-c:v', 'libx264', '-preset', 'fast', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-g', '120', '-bf', '3',
         '-x264-params', 'aq-mode=3:deblock=-1,-1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
         out], stdin=subprocess.PIPE)
     cur = None; vid = mat = face = None; stats = []
