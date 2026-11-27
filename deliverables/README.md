@@ -42,24 +42,31 @@
 
 ## 背景音樂（BGM）
 
-**尚未加入。** 這個雲端環境的網路封鎖 YouTube，因此無法下載指定曲目。混音程式已完成以下功能：
-- 依小節對齊剪接，讓曲子在片尾自然結束。
-- 第一句話時低通濾波掃開；章節與地圖投影片各有一次高通 dip；片尾低通收尾。
-- 說話時壓低約 −20 dB，停頓時回升。
+已加入你提供的 `somehow this became your background music - Ksu4000.mp3`。這個檔案是 62 分鐘的合輯，我只取第一首（0:00–2:59.7）。這首只比成片長 8.5 秒，所以在曲中段落轉換處（117.1 → 125.7 秒）做了一次對齊小節的剪接，讓原曲真正的結尾剛好落在片尾。
 
-收到音檔（MP3 或 WAV）後，只需重新混音、封裝，畫面不必重算：
+- 片頭：標題投影片期間低通濾波，第一句話時掃開。
+- 章節與地圖投影片：各有一次高通 dip。
+- 片尾：低通收尾並淡出。
+- 說話時音樂壓低約 −20 dB，停頓時回升。
 
-```bash
-SCR=<工作目錄> python3 pipeline/mix.py <bgm.mp3> <工作目錄>/work/audio/final_mix.wav
-```
+重新混音的指令：
 
 ```bash
-SCR=<工作目錄> python3 pipeline/finalize.py og <工作目錄>/work/audio/final_mix.wav
+BGM_CUT_END=125.8 SCR=<工作目錄> python3 pipeline/mix.py <track.wav> <工作目錄>/work/audio/final_mix.wav
 ```
 
-```bash
-SCR=<工作目錄> python3 pipeline/finalize.py eye <工作目錄>/work/audio/final_mix.wav
-```
+## 簡報照片（佐證畫面）
+
+從簡報的投影片中裁出 9 張照片，在說到對應內容時出現在人物另一側的空白處，下方附 EXHIBIT／ATTACHMENT／PLATE 圖說。人物全程留在畫面上，也不出現任何簡報原頁。
+
+| 時間 | 照片 |
+|---|---|
+| S01「高三策劃《八尺門的辯護人》」 | 社會議題展展版 |
+| S02 實績清單 01–04 | IRB 審查通過證明、研討會優等與佳作獎狀、高雄市政府聘書、校園講座現場 |
+| S03「確認接待」 | UCSB Roskies 教授接待確認函 |
+| S04「正式邀請函」 | Rutgers Law 邀請函 |
+| S06「分享臺灣…」 | 專題演講照片 |
+| S07「研討會發表」 | 司法心理學研討會識別證 |
 
 ## 製作流程（`pipeline/`）
 

@@ -11,6 +11,7 @@ const fs = require('fs'), path = require('path');
   page.on('console', m => { if (m.type() === 'error') console.error('CONSOLE', m.text()); });
   await page.goto('file://' + path.join(__dirname, 'index.html'));
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))));
   // warm up CJK fonts
   await page.evaluate(() => { window.renderAt(30, 'front'); window.renderAt(110, 'back'); });
   const cdp = await page.context().newCDPSession(page);

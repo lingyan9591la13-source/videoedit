@@ -366,7 +366,7 @@
     for (const b of beats) {
       if (b.custom) { ev.push({ t: b.tin, type: 'hero' }); continue; }
       if (!b.el.classList.contains('front')) continue;
-      ev.push({ t: b.tin, type: 'block' });
+      ev.push({ t: b.tin, type: b.el.classList.contains('ph') ? 'photo' : 'block' });
       for (const k of b.el.querySelectorAll('[data-at]')) {
         const t = +k.dataset.at; if (!(t > b.tin + .15 && t < b.tout - .2)) continue;
         if (k.hasAttribute('data-count')) ev.push({ t, type: 'count' });

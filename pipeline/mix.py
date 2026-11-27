@@ -62,6 +62,12 @@ def fit_bgm(path):
         need = dur - TOT                                  # seconds to remove
         bl = beats[::bar]                                 # bar starts
         best = None
+        pref = float(os.environ.get('BGM_CUT_END', '0'))  # preferred splice point: a section boundary of the track
+        if pref > 0:
+            bb = beats[np.argmin(np.abs(beats - pref))]   # land the splice on the beat at the section change
+            cand = [(abs((bb - a) - need), a) for a in beats if 25 <= a < bb]
+            err, a = min(cand)
+            if err < 0.45: best = (float(a), float(bb))
         for i, a in enumerate(bl):
             if a < 25: continue                           # keep at least the intro of the track
             for b in bl[i + 1:]:

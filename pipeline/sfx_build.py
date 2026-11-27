@@ -64,7 +64,7 @@ for tr in T['transitions']:
 pcue('riser', .62, -6, trim_to=.45); pcue('hit', .64, -5); pcue('soft', 1.05, -9)
 # ---------- graphics events exported by the motion-graphics engine (gfx/cues.js) ----------
 EV = json.load(open(f'{W}/gfx_cues.json'))
-MAP = {'block': ('pop', -3), 'hero': ('hit', -4), 'count': ('tick', -1), 'check': ('chime', -5), 'item': ('click', 0),
+MAP = {'photo': ('page', -5), 'block': ('pop', -3), 'hero': ('hit', -4), 'count': ('tick', -1), 'check': ('chime', -5), 'item': ('click', 0),
        'pop': ('pop', -6), 'mark': ('paper', -9), 'wipe': ('short', -10), 'draw': ('short', -8)}
 for e in EV:
     if e['type'] not in MAP: continue

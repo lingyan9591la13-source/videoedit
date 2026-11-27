@@ -6,6 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
   const page = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   page.on('pageerror', e => console.error('PAGEERROR', e.message));
   await page.goto('file://' + path.join(__dirname, 'index.html')); await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   for (const f of fs_.map(Number)) {

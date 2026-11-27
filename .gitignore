@@ -3,3 +3,4 @@ pipeline/gfx/test.html
 pipeline/gfx/test_render.js
 __pycache__/
 *.pyc
+pipeline/gfx/photos/

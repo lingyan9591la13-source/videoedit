@@ -159,6 +159,14 @@ svg [data-fx],svg [data-at]{transform-box:fill-box;transform-origin:center}
   background-size:calc(var(--ul,0) * 100%) 6px;padding-bottom:8px}
 .tb.dark [data-uline]{background-image:linear-gradient(90deg,var(--gold2),var(--gold2))}
 .map-lab{font:700 34px/1.2 var(--num);color:var(--cream);white-space:nowrap}
+/* evidence photos (from the applicant's own deck): print-like frame, revealed left→right, slow drift inside */
+.ph{position:absolute}
+.ph .im{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#fff;
+  box-shadow:0 30px 56px -20px rgba(10,20,16,.50),0 8px 16px -8px rgba(10,20,16,.30),0 0 0 1px rgba(255,255,255,.65)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 45%}
+.ph .pcap{position:absolute;left:0;top:calc(100% + 16px);font:700 22px/1.35 var(--sans);letter-spacing:.06em;color:#24332E;white-space:nowrap;
+  text-shadow:0 0 18px rgba(238,236,230,.75),0 1px 0 rgba(255,255,255,.3)}
+.ph .pcap b{font:700 15px/1 var(--label);letter-spacing:.3em;color:var(--wine);margin-right:12px;vertical-align:2px}
 /* ---------- layer visibility: each render pass shows exactly one layer ---------- */
 body.L-front .back,body.L-front .ui,body.L-front .slide{visibility:hidden!important}
 body.L-back .front,body.L-back .ui,body.L-back .slide{visibility:hidden!important}
