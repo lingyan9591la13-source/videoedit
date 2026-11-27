@@ -142,13 +142,28 @@ body{position:relative;font-family:var(--sans);-webkit-font-smoothing:antialiase
 #pill2.dark .no{color:var(--gold)} #pill2.dark .lab span{color:var(--cream)}
 
 svg [data-fx],svg [data-at]{transform-box:fill-box;transform-origin:center}
-/* ---------- layer visibility ---------- */
-body.L-front .back{visibility:hidden!important}
-body.L-back .front{visibility:hidden!important}
-body.L-glass .back{visibility:hidden!important}
-body.L-glass .front{visibility:hidden!important}
-body.L-glass .glass{visibility:visible!important;background:#fff!important;box-shadow:none!important;border-color:transparent!important;color:transparent!important;text-shadow:none!important}
-body.L-glass .glass *{visibility:hidden!important}
+/* ---------- v2: slides, masks, annotations ---------- */
+.tt{font:900 150px/1.14 var(--serif);color:var(--cream);letter-spacing:.06em;overflow:hidden;white-space:nowrap;padding-bottom:.05em}
+.tt .ln,.ch-title .ln{display:inline-block;will-change:transform}
+.ch-title{overflow:hidden;white-space:nowrap;padding-bottom:.04em}
+.rule{height:3px;width:560px;background:linear-gradient(90deg,var(--gold2),rgba(230,204,156,.12));transform-origin:0 50%}
+.prog{display:flex;gap:28px}
+.prog .pi{width:250px}
+.prog .pb{height:4px;background:rgba(245,240,230,.16);overflow:hidden}
+.prog .pb i{display:block;height:100%;background:var(--gold2);transform-origin:0 50%;transform:scaleX(0)}
+.prog .pi span{display:block;margin-top:16px;font:600 21px/1 var(--sans);letter-spacing:.16em;color:rgba(245,240,230,.42);white-space:nowrap}
+.prog .pi.on span{color:var(--gold2)} .prog .pi.done span{color:rgba(245,240,230,.74)}
+[data-mark]{background-image:linear-gradient(90deg,rgba(205,170,110,.52),rgba(205,170,110,.52));background-repeat:no-repeat;background-position:0 88%;
+  background-size:calc(var(--mk,0) * 100%) .34em}
+[data-uline]{background-image:linear-gradient(90deg,var(--wine),var(--wine));background-repeat:no-repeat;background-position:0 100%;
+  background-size:calc(var(--ul,0) * 100%) 6px;padding-bottom:8px}
+.tb.dark [data-uline]{background-image:linear-gradient(90deg,var(--gold2),var(--gold2))}
+.map-lab{font:700 34px/1.2 var(--num);color:var(--cream);white-space:nowrap}
+/* ---------- layer visibility: each render pass shows exactly one layer ---------- */
+body.L-front .back,body.L-front .ui,body.L-front .slide{visibility:hidden!important}
+body.L-back .front,body.L-back .ui,body.L-back .slide{visibility:hidden!important}
+body.L-ui .front,body.L-ui .back,body.L-ui .slide{visibility:hidden!important}
+body.L-slide .front,body.L-slide .back,body.L-slide .ui{visibility:hidden!important}
 body.debug{background:#777}
 #dbg{position:absolute;inset:0;background-size:cover;display:none}
 body.debug #dbg{display:block}

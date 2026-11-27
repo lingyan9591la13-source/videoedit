@@ -1,71 +1,102 @@
-"""Per-output-frame virtual camera. For frame f: piece, source frame index k, full-frame cam (s,cx,cy) in SOURCE px
-(output = s*(p - c) + (960,540)), split factor kk, window cam (ws,wcx,wcy) mapping source px into the window."""
-import os, sys, json, numpy as np
+"""Per-output-frame virtual camera + slide-transition placements (revision 2).
+frames[f] = {'el': [element, ...] back-to-front, 'mb': horizontal motion-blur length (px), 'tr': transition type | None}
+  shot element : ['shot', pid, seg, k, s, cx, cy, rot, ox, sc]   output = Place(ox, sc) · [s·R(rot)·(p - c) + (960,540)]
+  slide element: ['slide', id, ox, sc]                           (chapter slides / end card, rendered by the browser)
+Place(ox, sc): scale by sc about the frame centre, then shift by ox (px)."""
+import os, sys, json, math, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from segments import SEGS
 SCR = os.environ['SCR']; W = f'{SCR}/work'
 L = json.load(open(f'{W}/layout.json'))
 FPS = L['fps']; N = int(round(L['total'] * FPS))
 pieces = {p['id']: p for p in L['pieces']}
-shots = L['shots']
+shots = {s['id']: s for s in L['shots']}
+TR = L['transitions']
+# transition styles: scale dip at mid-move (the "slide deck" feel), gutter between slides (px)
+STYLE = {'push': (0.035, 28), 'deck': (0.085, 64), 'chapter_out': (0.07, 64), 'chapter_in': (0.07, 64), 'end': (0.085, 64)}
 
-def face_stats(pid):
-    p = pieces[pid]; seg = p['seg']; d = np.load(f'{W}/face/{seg}.npz')
-    k0 = int((p['a_in'] - SEGS[seg]['vin']) * 60); k1 = int((p['a_out'] - SEGS[seg]['vin']) * 60)
-    ok = d['ok'][k0:k1]; Lm = d['lm'][k0:k1][ok]
-    fx = float(np.median(Lm[:, :, 0].mean(1))); ey = float(np.median((Lm[:, 33, 1] + Lm[:, 263, 1]) / 2))
-    return fx, ey
-FACE = {pid: face_stats(pid) for pid in pieces}
-FACE['S07a'] = FACE['S07b']   # same take; S07a hidden under chapter card anyway
+def ease(x): x = min(1, max(0, x)); return 4 * x ** 3 if x < .5 else 1 - (-2 * x + 2) ** 3 / 2
 
-def cam_for(pid, fr):
-    fx_src, ey_src = FACE[pid]
-    s = fr['s']; cx = fx_src - (fr['fx'] - 960) / s
-    cy = (fr['y0'] + 540 / s) if 'y0' in fr else ey_src + (540 - fr['ey']) / s
-    return s, cx, cy
-
-def ease(x): x = min(1, max(0, x)); return 4 * x**3 if x < .5 else 1 - (-2 * x + 2)**3 / 2
-
-def splitk(t):
-    k = 0.0
-    for t0, t1, a, b in L['split']:
-        if t >= t1: k = b
-        elif t >= t0: k = a + (b - a) * (t - t0) / (t1 - t0)
-    return ease(k)
-
-SR = L['split_rect']
-frames = []
-for f in range(N):
-    t = f / FPS
-    sh = None
-    for s in shots:
-        if s['tl_start'] - 1e-9 <= t < s['tl_end'] - 1e-9: sh = s; break
-    if sh is None: sh = shots[-1]          # end card region: hold last shot
-    pid = sh['id']; p = pieces[pid]; seg = p['seg']
-    src_t = t + (p['a_in'] - p['tl_in'])
-    k = int(round((src_t - SEGS[seg]['vin']) * 60)); k = max(0, min(k, int((SEGS[seg]['vout'] - SEGS[seg]['vin']) * 60) - 2))
+def cam(pid, t):
     fr = dict(L['frame'][pid])
     for (apid, t0, t1, a, b) in L['accents']:
         if apid == pid and t < t1:
             e = ease((t - t0) / (t1 - t0))
-            fr = {key: a[key] + (b[key] - a[key]) * e for key in ('s', 'fx', 'y0')}
-    s, cx, cy = cam_for(pid, fr)
-    kk = splitk(t)
-    win = L['window'].get(pid) or L['window'].get('S08' if t > 140 else 'S05b')
-    ws, wcx, wcy = cam_for(pid, win)
-    # window camera maps source -> OUTPUT px inside the window rect, centred at window framing targets
-    frames.append([pid, seg, k, round(s, 5), round(cx, 3), round(cy, 3), round(kk, 5), round(ws, 5), round(wcx, 3), round(wcy, 3)])
-json.dump(dict(N=N, fps=FPS, frames=frames, face=FACE), open(f'{W}/vcam.json', 'w'))
-# export compact arrays for the browser (full-frame cam only + split k)
+            fr = dict(fr, **{k: a[k] + (b[k] - a[k]) * e for k in ('s', 'cx', 'cy')})
+    return fr['s'], fr['cx'], fr['cy'], fr['rot']
+
+def shot_el(pid, t, ox=0.0, sc=1.0):
+    sh = shots[pid]; seg = sh['seg']
+    src_t = min(max(t + sh['src_at_tl0'], sh['safe_in']), sh['safe_out'])       # freeze outside the picture-safe range
+    k = int(round((src_t - SEGS[seg]['vin']) * 60)); k = max(0, min(k, int((SEGS[seg]['vout'] - SEGS[seg]['vin']) * 60) - 2))
+    s, cx, cy, rot = cam(pid, t)
+    return ['shot', pid, seg, k, round(s, 5), round(cx, 3), round(cy, 3), rot, round(ox, 3), round(sc, 5)]
+
+def el(ident, t, ox=0.0, sc=1.0):
+    return ['slide', ident, round(ox, 3), round(sc, 5)] if ident.startswith('slide:') else shot_el(ident, t, ox, sc)
+
+def placement(tr, t):
+    dip, gut = STYLE[tr['type']]
+    p = (t - tr['t0']) / (tr['t1'] - tr['t0']); p = min(1, max(0, p))
+    sc = 1 - dip * math.sin(math.pi * p)
+    D = (1920 + gut) * sc
+    x = -ease(p) * D
+    return x, x + D, sc
+
+frames = []
+for f in range(N):
+    t = f / FPS
+    tr = next((x for x in TR if x['t0'] <= t < x['t1']), None)
+    if tr is not None:
+        xa, xb, sc = placement(tr, t)
+        xa2, _, _ = placement(tr, t + 1 / FPS); xa0, _, _ = placement(tr, t - 1 / FPS)
+        mb = 0.5 * abs(xa2 - xa0) / 2                                         # 180° shutter
+        els = [el(tr['a'], t, xa, sc), el(tr['b'], t, xb, sc)]
+        frames.append(dict(el=els, mb=round(mb, 2), tr=tr['type']))
+        continue
+    # chapter slide holding, end card, or a single shot
+    ch = next((c for c in L['chapters'] if c['t0'] <= t < c['t1']), None)
+    if ch is not None and not any(s['tl_start'] <= t < s['tl_end'] for s in shots.values()):
+        frames.append(dict(el=[['slide', ch['id'], 0.0, 1.0]], mb=0, tr=None)); continue
+    if ch is not None and ch['id'] == 'slide:end' and t >= [x for x in TR if x['type'] == 'end'][0]['t1']:
+        frames.append(dict(el=[['slide', 'slide:end', 0.0, 1.0]], mb=0, tr=None)); continue
+    sh = next((s for s in L['shots'] if s['tl_start'] <= t < s['tl_end']), None)
+    if sh is None:
+        frames.append(dict(el=[['slide', ch['id'] if ch else 'slide:end', 0.0, 1.0]], mb=0, tr=None)); continue
+    frames.append(dict(el=[shot_el(sh['id'], t)], mb=0, tr=None))
+
+json.dump(dict(N=N, fps=FPS, frames=frames), open(f'{W}/vcam.json', 'w'))
+# browser copy: the camera of the (single) visible shot, for world-anchored type
+def prim(fr):
+    s = [e for e in fr['el'] if e[0] == 'shot']
+    return s[0] if s else None
 js = os.path.join(os.path.dirname(__file__), 'gfx', 'vcam_data.js')
-open(js, 'w').write('window.VCAM = ' + json.dumps({'s': [x[3] for x in frames], 'cx': [x[4] for x in frames], 'cy': [x[5] for x in frames],
-                                                  'p': [x[0] for x in frames]}) + ';')
-print('frames', N, 'face', {k: (round(v[0]), round(v[1])) for k, v in FACE.items()})
-# coverage check: source window for full-frame mode must stay inside x in [0,1920], y <= 1080 (top may extend)
-bad = 0
-for x in frames:
-    pid, seg, k, s, cx, cy, kk = x[:7]
-    x0 = cx - 960 / s; x1 = cx + 960 / s; y0 = cy - 540 / s; y1 = cy + 540 / s
-    if kk < 0.999 and (x0 < 0 or x1 > 1920 or y0 < 0 or y1 > 1080): bad += 1
-print('frames needing side/bottom pixels:', bad)
-print('min crop top (src px, must be >= 0):', round(min((x[5] - 540 / x[3]) for x in frames), 1))
+P_ = [prim(fr) for fr in frames]
+open(js, 'w').write('window.VCAM = ' + json.dumps({'s': [p[4] if p else 1 for p in P_], 'cx': [p[5] if p else 960 for p in P_],
+                                                  'cy': [p[6] if p else 540 for p in P_], 'r': [p[7] if p else 0 for p in P_],
+                                                  'p': [p[1] if p else '' for p in P_], 'tr': [1 if fr['tr'] else 0 for fr in frames]}) + ';')
+# ---- coverage check: every output pixel of every visible shot must come from inside the source frame --------
+bad = 0; worst = 0.0
+for fr in frames:
+    for e in fr['el']:
+        if e[0] != 'shot': continue
+        _, pid, seg, k, s, cx, cy, rot, ox, sc = e
+        a = math.radians(rot); Rt = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
+        for xo, yo in ((0, 0), (1920, 0), (0, 1080), (1920, 1080)):
+            p = np.array([cx, cy]) + Rt @ (np.array([xo - 960, yo - 540]) / s)
+            o = max(-p[0], p[0] - 1920, -p[1], p[1] - 1080)
+            if o > 0.5: bad += 1; worst = max(worst, o)
+print('frames', N, 'transitions', len(TR), '| corners outside source:', bad, 'worst', round(worst, 1), 'px')
+fz = sum(1 for fr in frames for e in fr['el'] if e[0] == 'shot' and fr['tr'] is None and
+         not (shots[e[1]]['safe_in'] - 1e-6 <= (frames.index(fr) / FPS + shots[e[1]]['src_at_tl0']) <= shots[e[1]]['safe_out'] + 1e-6)) if False else 0
+# frozen frames outside transitions (should be ~0 except the title-slide head of the intro)
+frozen = []
+for f, fr in enumerate(frames):
+    if fr['tr']: continue
+    for e in fr['el']:
+        if e[0] != 'shot': continue
+        sh = shots[e[1]]; st = f / FPS + sh['src_at_tl0']
+        if st < sh['safe_in'] - 1e-6 or st > sh['safe_out'] + 1e-6: frozen.append((f, e[1]))
+from itertools import groupby
+runs = [(k, len(list(g))) for k, g in groupby([x[1] for x in frozen])]
+print('frozen frames outside transitions:', len(frozen), runs[:10])

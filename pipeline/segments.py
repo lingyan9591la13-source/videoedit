@@ -14,6 +14,13 @@ SEGS = {
  'S06':  dict(clip='C140', warm=0.00,   vin=0.90,   vout=15.30),
  'S07':  dict(clip='C141', warm=60.60,  vin=61.50,  vout=83.60),
  'S08':  dict(clip='C141', warm=149.50, vin=150.30, vout=175.60),
+ # ---- revision 2: renditions with steadier eye-line / no slips (see EDL.md) ----
+ 'N01a': dict(clip='C142', warm=0.20,   vin=1.00,   vout=6.40),    # 各位委員好，我是…孔令妍
+ 'N01b': dict(clip='C142', warm=17.00,  vin=17.80,  vout=36.90),   # 主修法律… → 科學轉譯者 (leans to camera at 36.9)
+ 'N05b': dict(clip='C139', warm=294.30, vin=295.10, vout=302.20),  # 並以兩校圖書館… 完成兩篇初稿 (replaces the mosquito take)
+ 'N06a': dict(clip='C142', warm=244.60, vin=245.40, vout=252.60),  # 見學重在雙向交流：我將在美西與美東…
+ 'N07c': dict(clip='C142', warm=279.20, vin=280.00, vout=286.60),  # 舉辦八場演講…觸及四百八十人以上
+ 'N08b': dict(clip='C142', warm=314.90, vin=315.70, vout=323.80),  # 圓夢基金正是… 腦科學的實踐者
 }
 FPS = 60
 def decode_cmd(seg, pix='rgb24', scale=None, start=None, dur=None):

@@ -1,60 +1,121 @@
-"""Shot layout plan: virtual camera per piece, zoom accents, split windows, chapter cards.
-Writes work/layout.json and pipeline/gfx/timeline_data.js (consumed by the browser renderer)."""
-import os, sys, json
+"""Shot layout plan (revision 2): per-piece virtual camera with roll correction, two zoom accents, slide transitions,
+chapter slides. Writes work/layout.json and pipeline/gfx/timeline_data.js.
+
+Framing is SOLVED, not hand-set: for each piece we take the speaker's face track over the spoken range and search the
+widest crop (zoom s) that (1) stays inside the original frame after the roll correction (no generated pixels),
+(2) keeps >= HEAD_MIN px above the top of her hair, (3) puts her face at the planned x (speaker left / centre / right)."""
+import os, sys, json, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
+from segments import SEGS
 SCR = os.environ['SCR']; W = f'{SCR}/work'
 T = json.load(open(f'{W}/timeline.json'))
 P = {p['id']: p for p in T['pieces']}
 FPS = 60
 
-# Framing targets in OUTPUT pixels: s = zoom vs source, fx = face-centre x, ey = eye-line y.
-FRAME = {
- # Framing in OUTPUT px with NO background extension: s = zoom, fx = face-centre x, y0 = crop top in SOURCE px (>= 0, margin for stabilisation)
- 'S01':  dict(s=1.22, fx=1050, y0=18),
- 'S02':  dict(s=1.25, fx=1180, y0=18),
- 'S03':  dict(s=1.25, fx=720,  y0=18),
- 'S04':  dict(s=1.25, fx=1150, y0=18),
- 'S05a': dict(s=1.25, fx=730,  y0=18),
- 'S05b': dict(s=1.32, fx=1130, y0=18),   # reframe (speaker right, slightly tighter) hides the same-take cut
- 'S06':  dict(s=1.28, fx=960,  y0=18),
- 'S07a': dict(s=1.25, fx=1170, y0=18),   # hidden under PART 04 card
- 'S07b': dict(s=1.25, fx=1170, y0=18),
- 'S08':  dict(s=1.20, fx=1120, y0=18),
-}
-# Zoom accents (the only animated camera moves), cubic in-out; both stay inside the original frame
+# roll correction (degrees, + = rotate picture clockwise) measured from the chair posts per segment (C142 was knocked
+# between passes; C138-C141 are level within 1.5°, C140's floor line confirms ~0.8°).
+ROT = {'S01a': 7.4, 'S01b': 6.3, 'S03': 3.8, 'S05a': 5.7, 'S06a': 5.7, 'S07c': 7.4, 'S08b': 9.1}
+# speaker placement: R = face at x≈1210 (type on the left), L = face at x≈710 (type on the right), C = centre
+SIDE = {'S01a': 'R', 'S01b': 'R', 'S02': 'R', 'S03': 'R', 'S04': 'R', 'S05a': 'L', 'S05b': 'R', 'S06a': 'C', 'S06b': 'R',
+        'S07a': 'R', 'S07b': 'R', 'S07c': 'C', 'S07d': 'R', 'S08a': 'R', 'S08b': 'C', 'S08c': 'R'}
+FX = {'R': 1215, 'L': 705, 'C': 960}
+S_MIN = {'S02': 1.20, 'S04': 1.20, 'S05b': 1.22, 'S06b': 1.20, 'S07b': 1.20, 'S07d': 1.20, 'S08a': 1.18, 'S08c': 1.20}
+HEAD_MIN = 20          # output px between frame top and the top of her hair (median position)
+HEAD_PEAK = -6         # ... and at her highest 3 % of frames (at most a hair-trim on her biggest nods)
+# close-ups (MCU) may trim the crown slightly — standard close-up framing — in exchange for a more level picture
+HEAD_MCU = {'S01a': (6, -20), 'S07c': (6, -20), 'S08b': (6, -20)}
+MARGIN = 6             # source px kept inside the frame edge (stabilisation headroom)
+
+def rotm(deg):
+    a = np.radians(deg); return np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+
+def face_track(pid):
+    p = P[pid]; seg = p['seg']; d = np.load(f'{W}/face/{seg}.npz')
+    k0 = int((p['a_in'] - SEGS[seg]['vin']) * 60); k1 = int((p['a_out'] - SEGS[seg]['vin']) * 60)
+    ok = d['ok'][k0:k1]; L = d['lm'][k0:k1][ok][:, :, :2]
+    ctr = L.mean(1)                                             # face centre
+    eye = (L[:, 33] + L[:, 263]) / 2
+    fh = L[:, 152, 1] - L[:, 10, 1]                             # forehead-top -> chin
+    top = np.stack([L[:, 10, 0], L[:, 10, 1] - 0.28 * fh], 1)    # top of the hair (mesh stops at the upper forehead; measured ≈0.28·face height)
+    return dict(ctr=np.median(ctr, 0), eye=np.median(eye, 0), top=top, ctr_all=ctr, fw=float(np.median(L[:, 454, 0] - L[:, 234, 0])))
+
+def feasible_box(s, deg):
+    """allowed crop centres c so that every output corner maps inside the source (with margin)."""
+    R = rotm(deg); w, h = 1920 / s, 1080 / s
+    offs = np.array([R.T @ np.array([x, y]) for x in (-w / 2, w / 2) for y in (-h / 2, h / 2)])   # source offsets of output corners
+    return (MARGIN - offs[:, 0].min(), 1920 - MARGIN - offs[:, 0].max(), MARGIN - offs[:, 1].min(), 1080 - MARGIN - offs[:, 1].max())
+
+def out_xy(pt, s, c, deg):
+    return s * (rotm(deg) @ (np.asarray(pt) - c)) + np.array([960, 540])
+
+S_MAX = 1.42           # beyond this the 1080p source gets visibly soft
+# source-space regions that must stay outside the crop (camera monitor/stand at frame-left after C142 was re-aimed)
+EXCLUDE = {'S08b': [(0, 560, 225, 1080)], 'S07c': [(0, 540, 150, 1080)]}
+def crop_hits(pid, s, c, deg):
+    R = rotm(deg)
+    for (x0, y0, x1, y1) in EXCLUDE.get(pid, []):
+        for yo in np.linspace(0, 1080, 25):
+            for xo in (0.0,):
+                p = c + R.T @ (np.array([xo, yo]) - np.array([960, 540])) / s
+                if y0 <= p[1] <= y1 and p[0] <= x1: return x1 - p[0] + 2
+    return 0.0
+def solve(pid, s_from=None, side=None, deg_max=None, fixed_deg=None):
+    """largest roll correction (<= measured) and widest zoom that keep her hair in frame; returns framing + residual tilt."""
+    F = face_track(pid); deg_meas = ROT.get(pid, 0.0) if deg_max is None else deg_max; fx = FX[side or SIDE[pid]]
+    s0 = s_from or S_MIN.get(pid, 1.22)
+    smax = max(S_MAX, s0 + 0.001)
+    best = None
+    for deg in ([fixed_deg] if fixed_deg is not None else np.arange(deg_meas, -0.001, -0.25)):
+        R = rotm(deg)
+        for s in np.arange(s0, smax + 1e-6, 0.005):
+            x0, x1, y0, y1 = feasible_box(s, deg)
+            if x0 > x1 or y0 > y1: continue
+            c = F['ctr'] - R.T @ (np.array([fx, 360.0]) - np.array([960, 540])) / s
+            c = np.array([np.clip(c[0], x0, x1), np.clip(c[1], y0, y1)])
+            for _ in range(6):
+                dx_ = crop_hits(pid, s, c, deg)
+                if dx_ <= 0: break
+                c[0] = min(x1, c[0] + dx_)
+            if crop_hits(pid, s, c, deg) > 0: continue
+            tops = np.array([out_xy(t, s, c, deg)[1] for t in F['top'][::6]])
+            head = float(np.median(tops)); peak = float(np.percentile(tops, 3))
+            fxo = float(out_xy(F['ctr'], s, c, deg)[0]); eyo = float(out_xy(F['eye'], s, c, deg)[1])
+            r = dict(s=round(float(s), 4), cx=round(float(c[0]), 2), cy=round(float(c[1]), 2), rot=round(float(deg), 2),
+                     resid=round(float(deg_meas - deg), 2), head=round(head, 1), peak=round(peak, 1), fx=round(fxo, 1), ey=round(eyo, 1),
+                     fw=round(F['fw'] * s, 1))
+            hmin, hpeak = HEAD_MCU.get(pid, (HEAD_MIN, HEAD_PEAK))
+            if head >= hmin and peak >= hpeak and abs(fxo - fx) < 110:
+                return r
+            if best is None or (r['head'] + r['peak']) > (best['head'] + best['peak']): best = r
+    return best
+
+FRAME = {pid: solve(pid) for pid in P}
+FRAME['S07a'] = FRAME['S07b']
+# ---- zoom accents (the only animated camera moves): intro push-in, and S06 「見學重在雙向交流」 -------------------
+def tighter(pid, ds):
+    f = FRAME[pid]
+    return solve(pid, s_from=f['s'] + ds, fixed_deg=f['rot'])
 ACCENTS = [
- ('S01', 0.0, 3.6, dict(s=1.08, fx=960, y0=18), FRAME['S01']),
- ('S06', P['S06']['tl_in'] - 0.567, P['S06']['tl_in'] + 2.30, dict(s=1.17, fx=960, y0=18), FRAME['S06']),
-]
-# Split-window layout: window rect (x0,y0,x1,y1) in output px, internal zoom sw (video px per source px), face pos inside window
-SPLIT_RECT = [996, 104, 1836, 976]
-WINDOW = {
- 'S05b': dict(s=1.0, fx=(996 + 1836) / 2, ey=104 + 0.33 * 872),
- 'S08':  dict(s=1.0, fx=(996 + 1836) / 2, ey=104 + 0.33 * 872),
-}
-# split factor k(t): 0 full frame -> 1 split window. (t0,t1,k_from,k_to)
-SPLIT = []   # split-window layouts removed: full-frame speaker throughout
-# Chapter cards (full-screen, front layer): (part, title, subtitle, t_in) — hold computed in browser
-CHAPTERS = [
- dict(part='02', title='海外連結', en='OVERSEAS PARTNERS', sub='美西 UCSB　→　美東 Rutgers', t=P['S03']['tl_in'] - 0.30),
- dict(part='03', title='企劃內容', en='PLAN & METHODS', sub='行前準備　·　在美執行　·　雙向交流', t=P['S05a']['tl_in'] - 0.30),
- dict(part='04', title='企劃成果', en='OUTCOMES & IMPACT', sub='公共轉譯　·　經費必要性', t=P['S07a']['tl_in'] - 0.10),
+ ('S01a', 1.90, P['S01a']['tl_out'] + 0.1, FRAME['S01a'], tighter('S01a', 0.05)),
+ ('S06a', P['S06a']['tl_in'] - 0.40, P['S06a']['tl_in'] + 2.40, FRAME['S06a'], tighter('S06a', 0.11)),
 ]
 SHOT_END = T['shots'][-1]['tl_end']
-END_CARD_T = SHOT_END - 0.35       # end card wipes in slightly before the last video frame
+END_CARD_T = [t for t in T['transitions'] if t['type'] == 'end'][0]['t0']
 TOTAL = T['total']
 
-layout = dict(fps=FPS, total=TOTAL, frame=FRAME, accents=ACCENTS, split_rect=SPLIT_RECT, window=WINDOW, split=SPLIT,
-              chapters=CHAPTERS, end_card_t=END_CARD_T, shots=T['shots'], pieces=T['pieces'])
+layout = dict(fps=FPS, total=TOTAL, frame=FRAME, side=SIDE, accents=ACCENTS, chapters=T['chapters'], transitions=T['transitions'],
+              end_card_t=END_CARD_T, shots=T['shots'], pieces=T['pieces'])
 json.dump(layout, open(f'{W}/layout.json', 'w'), ensure_ascii=False, indent=1)
 
-# unit times for the browser: U[sec] = [[t0,t1],...]
 U = {}
 for c in T['captions']:
     U.setdefault(c['sec'], []).append([round(c['t0'], 3), round(c['t1'], 3)])
-data = dict(total=TOTAL, fps=FPS, captions=T['captions'], U=U, split=SPLIT, split_rect=SPLIT_RECT, chapters=CHAPTERS,
+data = dict(total=TOTAL, fps=FPS, captions=T['captions'], U=U, chapters=T['chapters'], transitions=T['transitions'],
             end_card_t=END_CARD_T, pieces={p['id']: dict(tl_in=p['tl_in'], tl_out=p['tl_out']) for p in T['pieces']},
-            shots=[dict(id=s['id'], t0=s['tl_start'], t1=s['tl_end']) for s in T['shots']], frame=FRAME, accents=ACCENTS)
+            shots=[dict(id=s['id'], t0=s['tl_start'], t1=s['tl_end'], c0=s['clean0'], c1=s['clean1']) for s in T['shots']],
+            frame=FRAME, side=SIDE)
 open(os.path.join(os.path.dirname(__file__), 'gfx', 'timeline_data.js'), 'w').write('window.TL = ' + json.dumps(data, ensure_ascii=False) + ';')
 print('total', TOTAL, 'end card at', END_CARD_T)
-for c in CHAPTERS: print('chapter', c['part'], round(c['t'], 2))
+for pid, f in FRAME.items():
+    print(f"{pid:5s} {SIDE[pid]} rot {f['rot']:4.1f} (resid {f['resid']:.1f})  s {f['s']:.3f}  c ({f['cx']:7.1f},{f['cy']:6.1f})  face x {f['fx']:6.1f}  eye y {f['ey']:5.1f}  hair-top med {f['head']:5.1f} peak {f['peak']:5.1f}  face w {f['fw']:.0f}")
+for a in ACCENTS: print('accent', a[0], round(a[1], 2), round(a[2], 2), a[3]['s'], '->', a[4]['s'], 'head', a[4]['head'])

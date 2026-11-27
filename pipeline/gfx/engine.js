@@ -1,4 +1,6 @@
-/* Deterministic motion-graphics engine. window.renderAt(t, layer) draws the state at time t (seconds). */
+/* Deterministic motion-graphics engine (revision 2). window.renderAt(t, layer) draws the state at time t (seconds).
+   Layers: back (behind the speaker, world-anchored), front (shot-attached type), ui (captions + section indicator, never
+   moved by transitions), slide (full-frame title / chapter / end slides that the compositor pushes in and out). */
 (function () {
   const stage = document.getElementById('stage');
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -22,11 +24,11 @@
     for (const o of c.chars) { if (o.c === ch) { if (n === nth) return o.t; n++; } }
     return c.t0;
   };
+  const SH = id => window.TL.shots.find(s => s.id === id);   // shot window {t0,t1,c0,c1}: c0..c1 = no transition on screen
   const beats = [];
-  /* beat: {layer:'front'|'back', glass:bool, tin, tout, din, dout, html, x,y,w,h, cls, style, render(el,t,st), enter:'rise'|'fade'|'left'|'right'|'scale'} */
   function beat(o) {
     const el = document.createElement('div');
-    el.className = `beat ${o.layer || 'front'} ${o.cls || ''} ${o.glass ? 'glass' : ''}`;
+    el.className = `beat ${o.layer || 'front'} ${o.cls || ''}`;
     if (o.x != null) el.style.left = o.x + 'px';
     if (o.y != null) el.style.top = o.y + 'px';
     if (o.w != null) el.style.width = o.w + 'px';
@@ -35,8 +37,11 @@
     el.innerHTML = o.html || '';
     stage.appendChild(el);
     o.el = el; o.din = o.din ?? .62; o.dout = o.dout ?? .42; o.enter = o.enter || 'rise';
+    // shot-attached graphics must be gone before a transition starts and may only appear once it has finished
+    if (o.shot) { const s = SH(o.shot); o.tin = Math.max(o.tin, s.c0 + .04); o.tout = Math.min(o.tout, s.c1 - .02); }
     o.kids = [...el.querySelectorAll('[data-d],[data-at]')].filter(k => !k.hasAttribute('data-ring'));
     o.counts = [...el.querySelectorAll('[data-count]')];
+    o.marks = [...el.querySelectorAll('[data-mark],[data-uline],[data-wipe]')];
     beats.push(o);
     return o;
   }
@@ -61,7 +66,6 @@
     el.style.opacity = a.toFixed(4);
     el.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
     el.style.filter = blur > .05 ? `blur(${blur.toFixed(2)}px)` : 'none';
-    // staggered children: data-d = absolute delay (s) from tin, or data-at = absolute time
     for (const k of o.kids) {
       const at = k.dataset.at != null ? +k.dataset.at : o.tin + (+k.dataset.d);
       const p = E.outQuint(prog(t, at, +(k.dataset.dur || .55)));
@@ -70,14 +74,24 @@
       if (mode === 'rise') k.style.transform = `translateY(${((1 - p) * 16).toFixed(2)}px)`;
       else if (mode === 'pop') k.style.transform = `scale(${(.86 + .14 * E.outCubic(prog(t, at, .45))).toFixed(4)})`;
       else if (mode === 'slide') k.style.transform = `translateX(${((1 - p) * -22).toFixed(2)}px)`;
+      else if (mode === 'drop') k.style.transform = `translateY(${((1 - p) * -18).toFixed(2)}px)`;
       k.style.filter = p < .999 ? `blur(${((1 - p) * 6).toFixed(2)}px)` : 'none';
     }
+    // highlighter sweep / underline draw / mask-wipe reveal
+    for (const m of o.marks) {
+      if (m.dataset.mark != null) m.style.setProperty('--mk', E.inOutCubic(prog(t, +m.dataset.mark, +(m.dataset.mdur || .5))).toFixed(4));
+      if (m.dataset.uline != null) m.style.setProperty('--ul', E.inOutCubic(prog(t, +m.dataset.uline, +(m.dataset.udur || .55))).toFixed(4));
+      if (m.dataset.wipe != null) {
+        const p = E.outQuart(prog(t, +m.dataset.wipe, +(m.dataset.wdur || .7)));
+        m.style.clipPath = `inset(-20% ${((1 - p) * 100).toFixed(3)}% -20% 0)`;
+        m.style.opacity = p > 0 ? 1 : 0;
+      }
+    }
     for (const d of o.draws || (o.draws = [...o.el.querySelectorAll('[data-draw]')])) {
-      if (d._len == null) { d._len = d.getTotalLength ? d.getTotalLength() : 100; d.style.strokeDasharray = d.dataset.dash ? d.dataset.dash : `${d._len} ${d._len}`; }
+      if (d._len == null) { d._len = d.getTotalLength ? d.getTotalLength() : 100; d.style.strokeDasharray = `${d._len} ${d._len}`; }
       const at = d.dataset.at != null ? +d.dataset.at : o.tin + (+d.dataset.d || 0);
       const p = E.inOutCubic(prog(t, at, +(d.dataset.dur || .8)));
-      if (d.dataset.dash) { d.style.strokeDashoffset = '0'; d.style.clipPath = ''; d._mask && (d._mask.style.strokeDashoffset = d._mlen * (1 - p)); }
-      else d.style.strokeDashoffset = (d._len * (1 - p)).toFixed(2);
+      d.style.strokeDashoffset = (d._len * (1 - p)).toFixed(2);
     }
     for (const r of o.rings || (o.rings = [...o.el.querySelectorAll('[data-ring]')])) {
       const C = 2 * Math.PI * (+r.getAttribute('r'));
@@ -86,7 +100,7 @@
     }
     for (const g of o.grows || (o.grows = [...o.el.querySelectorAll('[data-grow]')])) {
       const at = +g.dataset.at; const p = E.inOutCubic(prog(t, at, +(g.dataset.dur || 1.0)));
-      g.style.transformOrigin = '0 50%'; g.style.transform = `scaleX(${p.toFixed(4)})`;
+      g.style.transformOrigin = g.dataset.origin || '0 50%'; g.style.transform = g.dataset.axis === 'y' ? `scaleY(${p.toFixed(4)})` : `scaleX(${p.toFixed(4)})`;
     }
     for (const s of o.acts || (o.acts = [...o.el.querySelectorAll('[data-act]')])) {
       const p = E.outCubic(prog(t, +s.dataset.act, .45));
@@ -96,27 +110,28 @@
       const at = c.dataset.at != null ? +c.dataset.at : o.tin + (+c.dataset.d || 0);
       const p = E.outCubic(prog(t, at, +(c.dataset.dur || 1.0)));
       const v = (+c.dataset.count) * p;
-      const dec = +(c.dataset.dec || 0);
-      let s = v.toFixed(dec);
+      let s = v.toFixed(+(c.dataset.dec || 0));
       if (c.dataset.sep) s = Math.round(v).toLocaleString('en-US');
       c.textContent = (c.dataset.pre || '') + s + (c.dataset.suf || '');
     }
     return { pin, pout, a };
   }
 
-  /* ---------- hero text (behind subject): per-character reveal ---------- */
-  /* world anchoring: keep back-layer type glued to the wall while the virtual camera moves.
-     Positions are authored in screen px as seen at time `ref`; at time t we apply V(t)·V(ref)^-1. */
+  /* ---------- hero type behind the subject ---------- */
+  /* world anchoring: keep back-layer type glued to the wall while the virtual camera moves (zoom accent / stabilised
+     drift). Positions are authored in screen px as seen at time `ref`; at time t we apply V(t)·V(ref)^-1 (with roll). */
   function worldXform(t, ref) {
     const V = window.VCAM; if (!V) return '';
     const n = V.s.length - 1, f = Math.min(n, Math.max(0, Math.round(t * 60))), r = Math.min(n, Math.max(0, Math.round(ref * 60)));
-    if (V.p[f] !== V.p[r]) return '';
-    const s = V.s[f], sr = V.s[r], k = s / sr;
-    const dx = 960 - k * 960 + s * (V.cx[r] - V.cx[f]), dy = 540 - k * 540 + s * (V.cy[r] - V.cy[f]);
+    if (V.p[f] !== V.p[r] || !V.p[f]) return '';
+    const s = V.s[f], sr = V.s[r], k = s / sr, a = V.r[f] * Math.PI / 180;
+    const dcx = V.cx[r] - V.cx[f], dcy = V.cy[r] - V.cy[f];
+    const dx = 960 - k * 960 + s * (Math.cos(a) * dcx - Math.sin(a) * dcy), dy = 540 - k * 540 + s * (Math.sin(a) * dcx + Math.cos(a) * dcy);
     return `translate(${dx.toFixed(3)}px,${dy.toFixed(3)}px) scale(${k.toFixed(5)})`;
   }
   function hero(o) {
-    // o: {text|num, x, y, size, color, align, tin, tout, stagger, ref, items:[{text,x,y,size,align,tin,stagger,outDir}], kicker:{html,x,y,tin,tout,align}}
+    // o: {shot, tin, tout, ref, items:[{text|num, x, y, size, align, tin, stagger, outDir, suffix}], kicker:{html,x,y,tin,tout,align}}
+    if (o.shot) { const s = SH(o.shot); o.tin = Math.max(o.tin, s.c0 + .04); o.tout = Math.min(o.tout, s.c1 - .02); if (o.kicker) { o.kicker.tin = Math.max(o.kicker.tin ?? o.tin, s.c0 + .04); o.kicker.tout = Math.min(o.kicker.tout ?? o.tout, s.c1 - .02); } }
     const items = o.items || [o];
     const vin = Math.min(o.tin, o.kicker ? (o.kicker.tin ?? o.tin) : o.tin), vout = Math.max(o.tout, o.kicker ? (o.kicker.tout ?? o.tout) : o.tout);
     const b = beat({ layer: 'back', tin: vin, tout: vout, x: 0, y: 0, w: 1920, h: 1080, html: '' });
@@ -131,9 +146,7 @@
       return { it, h };
     });
     let kick = null;
-    if (o.kicker) {
-      kick = document.createElement('div'); kick.className = 'hero-k'; kick.innerHTML = o.kicker.html; b.el.appendChild(kick);
-    }
+    if (o.kicker) { kick = document.createElement('div'); kick.className = 'hero-k'; kick.innerHTML = o.kicker.html; b.el.appendChild(kick); }
     b.custom = true;
     b.render = (t) => {
       const vis = t >= vin && t <= vout;
@@ -158,14 +171,11 @@
         [...h.children].forEach((c, i) => {
           const p = E.outQuint(prog(t, tin + i * (it.stagger ?? o.stagger ?? .065), it.cdur || o.cdur || .85));
           const dx = it.outDir ? it.outDir * out * 90 : 0;
-          c.style.opacity = (t < o.tin ? 0 : p * (1 - out)).toFixed(4);
+          c.style.opacity = (t < tin ? 0 : p * (1 - out)).toFixed(4);
           c.style.transform = `translate(${dx.toFixed(2)}px,${((1 - p) * 46 - out * 10).toFixed(2)}px)`;
           const bl = (1 - p) * 16 + out * 12;
           c.style.filter = bl > .05 ? `blur(${bl.toFixed(2)}px)` : 'none';
-          if (c.dataset.num != null) {
-            const q = E.outCubic(prog(t, tin, it.countDur || 1.1));
-            c.textContent = Math.round(+c.dataset.num * q);
-          }
+          if (c.dataset.num != null) c.textContent = Math.round(+c.dataset.num * E.outCubic(prog(t, tin, it.countDur || 1.1)));
         });
       }
       if (kick) {
@@ -178,67 +188,62 @@
     return b;
   }
 
-  /* ---------- captions ---------- */
-  const capBox = document.createElement('div'); capBox.id = 'cap'; capBox.className = 'front'; stage.appendChild(capBox);
+  /* ---------- captions (UI layer: static across transitions) ---------- */
+  const capBox = document.createElement('div'); capBox.id = 'cap'; capBox.className = 'ui'; stage.appendChild(capBox);
   const caps = window.TL.captions.map(c => {
-    let txt = c.text.replace(/，/g, '　');
-    const chars = [];
-    // rebuild char timing for the formatted text (only punctuation substitutions -> same length)
-    [...txt].forEach((ch, i) => chars.push({ c: ch, t: (c.chars[i] || c.chars[c.chars.length - 1]).t }));
+    const txt = c.text.replace(/，/g, '　');
+    const chars = [...txt].map((ch, i) => ({ c: ch, t: (c.chars[i] || c.chars[c.chars.length - 1]).t }));
     const el = document.createElement('div'); el.className = 'cap2';
     el.innerHTML = chars.map(o => `<span class="c">${o.c === ' ' ? '&thinsp;' : o.c}</span>`).join('');
     capBox.appendChild(el);
     return { ...c, el, spans: [...el.children], fchars: chars };
   });
-  function renderCaptions(t, hideAll) {
+  function renderCaptions(t) {
     for (const c of caps) {
-      const vis = !hideAll && t >= c.show && t < c.hide;
+      const vis = t >= c.show && t < c.hide;
       if (!vis) { c.el.classList.add('hidden'); continue; }
       c.el.classList.remove('hidden');
-      const pin = E.outCubic(prog(t, c.show, .2));
-      const pout = E.inCubic(prog(t, c.hide - .16, .16));
+      const pin = E.outCubic(prog(t, c.show, .2)), pout = E.inCubic(prog(t, c.hide - .16, .16));
       c.el.style.opacity = (pin * (1 - pout)).toFixed(4);
       c.el.style.transform = `translateY(${((1 - pin) * 10).toFixed(2)}px)`;
-      c.fchars.forEach((o, i) => {
-        const k = E.outCubic(prog(t, o.t - .07, .16));
-        c.spans[i].style.opacity = (.46 + .54 * k).toFixed(4);
-      });
+      c.fchars.forEach((o, i) => { const k = E.outCubic(prog(t, o.t - .07, .16)); c.spans[i].style.opacity = (.46 + .54 * k).toFixed(4); });
     }
   }
 
-  /* ---------- chapter pill ---------- */
+  /* ---------- section indicator (UI layer) ---------- */
   const SECTIONS = [
     { sec: 'S01', no: '01', lab: '破題定位' }, { sec: 'S02', no: '01', lab: '實績根基' },
     { sec: 'S03', no: '02', lab: '美西 · UCSB' }, { sec: 'S04', no: '02', lab: '美東 · Rutgers' },
     { sec: 'S05', no: '03', lab: '行前與研究方法' }, { sec: 'S06', no: '03', lab: '雙向交流' },
     { sec: 'S07', no: '04', lab: '公共轉譯' }, { sec: 'S08', no: '04', lab: '經費與願景' },
   ];
+  const SLIDES = window.TL.chapters;                        // title, chapter and end slides: {id, t0, t1}
+  const onSlide = t => { // 0 = footage on screen, 1 = a slide fills the frame (eased at the push edges)
+    let k = 0;
+    for (const s of SLIDES) { const a = E.inOutCubic(prog(t, s.t0 + .1, .5)) * (1 - E.inOutCubic(prog(t, s.t1 - .6, .5))); k = Math.max(k, a); }
+    return k;
+  };
   const secStart = s => window.TL.U[s][0][0] - .25;
-  const pill = document.createElement('div'); pill.id = 'pill2'; pill.className = 'front';
+  const pill = document.createElement('div'); pill.id = 'pill2'; pill.className = 'ui';
   pill.innerHTML = `<div class="no">PART <span id="pno">01</span></div><div class="bar"></div><div class="lab"></div>`;
   stage.appendChild(pill);
   const pillLab = pill.querySelector('.lab'); const pno = pill.querySelector('#pno');
   const labEls = SECTIONS.map(s => { const sp = document.createElement('span'); sp.textContent = s.lab; pillLab.appendChild(sp); return sp; });
   function renderPill(t) {
-    const tin = 3.7, tout = window.TL.end_card_t;
-    if (t < tin || t > tout) { pill.classList.add('hidden'); return; }
+    const tin = 3.0, tout = window.TL.end_card_t;
+    const a = E.outQuint(prog(t, tin, .7)) * (1 - E.inCubic(prog(t, tout - .4, .4))) * (1 - onSlide(t));
+    if (a < .002) { pill.classList.add('hidden'); return; }
     pill.classList.remove('hidden');
-    const a = E.outQuint(prog(t, tin, .7)) * (1 - E.inCubic(prog(t, tout - .4, .4)));
     pill.style.opacity = a.toFixed(4);
     pill.style.transform = `translateY(${((1 - E.outQuint(prog(t, tin, .7))) * -16).toFixed(2)}px)`;
     let cur = 0;
     SECTIONS.forEach((s, i) => { if (t >= secStart(s.sec)) cur = i; });
     pno.textContent = SECTIONS[cur].no;
     labEls.forEach((sp, i) => {
-      if (i === cur) {
-        const p = i === 0 ? 1 : E.outQuint(prog(t, secStart(SECTIONS[i].sec), .55));
-        sp.style.opacity = p; sp.style.transform = `translateY(${((1 - p) * 26).toFixed(2)}px)`;
-      } else if (i === cur - 1) {
-        const p = E.outQuint(prog(t, secStart(SECTIONS[cur].sec), .45));
-        sp.style.opacity = 1 - p; sp.style.transform = `translateY(${(-p * 26).toFixed(2)}px)`;
-      } else { sp.style.opacity = 0; }
+      if (i === cur) { const p = i === 0 ? 1 : E.outQuint(prog(t, secStart(SECTIONS[i].sec), .55)); sp.style.opacity = p; sp.style.transform = `translateY(${((1 - p) * 26).toFixed(2)}px)`; }
+      else if (i === cur - 1) { const p = E.outQuint(prog(t, secStart(SECTIONS[cur].sec), .45)); sp.style.opacity = 1 - p; sp.style.transform = `translateY(${(-p * 26).toFixed(2)}px)`; }
+      else sp.style.opacity = 0;
     });
-    pill.classList.toggle('dark', splitK(t) > .5);
   }
 
   /* ---------- grain texture (deterministic) ---------- */
@@ -249,92 +254,95 @@
     g.putImageData(im, 0, 0); return c.toDataURL();
   })();
 
-  /* ---------- chapter cards ---------- */
-  const chapterBeats = window.TL.chapters.map(c => {
-    const el = document.createElement('div'); el.className = 'beat front'; el.style.cssText = 'left:0;top:0;width:1920px;height:1080px';
-    el.innerHTML = `<div class="panel"><div class="grain" style="background-image:url(${grainURL})"></div></div>
-      <div class="abs" style="left:168px;top:250px">
-        <div class="ch-en" data-k="0">PART ${c.part} &nbsp;·&nbsp; ${c.en}</div>
-        <div class="row" style="align-items:flex-end;gap:44px;margin-top:34px">
-          <div class="ch-num" data-k="1">${c.part}</div>
-          <div style="padding-bottom:18px">
-            <div class="ch-title" data-k="2">${c.title}</div>
-            <div class="ch-sub" data-k="3" style="margin-top:22px">${c.sub}</div>
+  /* ---------- slides (slide layer; pushed in/out by the compositor) ---------- */
+  const slideEls = [];
+  function slide(id, html, animate, render) {
+    const s = SLIDES.find(x => x.id === id); if (!s) return;
+    const el = document.createElement('div'); el.className = 'beat slide'; el.style.cssText = 'left:0;top:0;width:1920px;height:1080px';
+    el.innerHTML = `<div class="panel"><div class="grain" style="background-image:url(${grainURL})"></div></div>${html}`;
+    stage.appendChild(el);
+    slideEls.push({ s, el, animate, render, parts: [...el.querySelectorAll('[data-k]')] });
+    return el;
+  }
+  const PROGRESS = (cur) => `<div class="prog abs" style="left:168px;bottom:120px">${['01 破題與實績', '02 海外連結', '03 企劃內容', '04 企劃成果']
+    .map((l, i) => `<div class="pi ${i + 1 === cur ? 'on' : i + 1 < cur ? 'done' : ''}" data-pi="${i}"><div class="pb"><i></i></div><span>${l}</span></div>`).join('')}</div>`;
+  // title slide
+  slide('slide:title', `
+    <div class="abs" style="left:168px;top:206px">
+      <div class="ch-en" data-k="0" style="letter-spacing:.34em">116 年青年百億海外圓夢基金　·　築夢工場組</div>
+      <div class="tt" style="margin-top:46px"><span class="ln" data-k="1">讓腦科學</span></div>
+      <div class="tt"><span class="ln" data-k="2">走進<span style="color:var(--gold2)">法庭</span></span></div>
+      <div class="rule" data-k="3" style="margin-top:34px"></div>
+      <div class="ch-sub" data-k="4" style="margin-top:30px;letter-spacing:.2em">跨國見學神經法學的理論與實務</div>
+      <div data-k="5" style="margin-top:56px;font:600 26px/1.4 var(--sans);letter-spacing:.16em;color:rgba(245,240,230,.74)">孔令妍　｜　國立陽明交通大學　百川學士學位學程</div>
+    </div>
+    <svg class="abs" style="right:150px;top:250px;overflow:visible" width="520" height="520" viewBox="0 0 24 24" fill="none" stroke="#E6CC9C" stroke-width=".42" stroke-linecap="round" stroke-linejoin="round" opacity=".9">
+      <g data-k="6">${(window.ICONS || {})['brain'] || ''}</g></svg>
+    <svg class="abs" style="right:118px;top:610px;overflow:visible" width="190" height="190" viewBox="0 0 24 24" fill="none" stroke="#B04A42" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round">
+      <g data-k="7">${(window.ICONS || {})['scale'] || ''}</g></svg>`, 'title');
+  // chapter slides
+  const CHAP = { 'slide:02': [2, '海外連結', 'OVERSEAS PARTNERS', '美西 UCSB　→　美東 Rutgers', 'globe'],
+                 'slide:03': [3, '企劃內容', 'PLAN & METHODS', '行前準備　·　在美執行　·　雙向交流', 'notebook-pen'],
+                 'slide:04': [4, '企劃成果', 'OUTCOMES & IMPACT', '公共轉譯　·　經費必要性', 'sparkles'] };
+  for (const [id, [n, title, en, sub, ic]] of Object.entries(CHAP)) {
+    slide(id, `
+      <div class="abs" style="left:168px;top:230px">
+        <div class="ch-en" data-k="0">PART 0${n}　·　${en}</div>
+        <div class="row" style="align-items:flex-end;gap:48px;margin-top:40px">
+          <div class="ch-num" data-k="1">0${n}</div>
+          <div style="padding-bottom:22px">
+            <div class="ch-title"><span class="ln" data-k="2">${title}</span></div>
+            <div class="rule" data-k="3" style="margin-top:26px;width:420px"></div>
+            <div class="ch-sub" data-k="4" style="margin-top:24px">${sub}</div>
           </div>
         </div>
-      </div>`;
-    stage.appendChild(el);
-    return { ...c, el, parts: [...el.querySelectorAll('[data-k]')] };
-  });
-  function renderChapters(t) {
-    for (const c of chapterBeats) {
-      const t0 = c.t, tIn = .46, hold = .62, tOut = .48, t1 = t0 + tIn + hold + tOut;
-      if (t < t0 || t > t1) { c.el.classList.add('hidden'); continue; }
-      c.el.classList.remove('hidden');
-      const pin = E.inOutCubic(prog(t, t0, tIn));
-      const pout = E.inOutCubic(prog(t, t0 + tIn + hold, tOut));
-      // wipe in from right, wipe out to left
-      const l = pout * 100, r = (1 - pin) * 100;
-      c.el.style.clipPath = `inset(0 ${r.toFixed(3)}% 0 ${l.toFixed(3)}%)`;
-      c.parts.forEach((p, i) => {
-        const k = E.outQuint(prog(t, t0 + .16 + i * .07, .6));
-        p.style.opacity = k.toFixed(4);
-        p.style.transform = `translateX(${((1 - k) * 60 - pout * 40).toFixed(2)}px)`;
-        p.style.filter = k < .999 ? `blur(${((1 - k) * 8).toFixed(2)}px)` : 'none';
-      });
-    }
+      </div>
+      <svg class="abs" style="right:170px;top:300px;overflow:visible" width="300" height="300" viewBox="0 0 24 24" fill="none" stroke="#E6CC9C" stroke-width=".55" stroke-linecap="round" stroke-linejoin="round" opacity=".75">
+        <g data-k="5">${(window.ICONS || {})[ic] || ''}</g></svg>
+      ${PROGRESS(n)}`, 'chapter');
   }
-
-  /* ---------- split canvas (back layer) ---------- */
-  const SR = window.TL.split_rect;
-  function splitK(t) {
-    let k = 0;
-    for (const [t0, t1, a, b] of window.TL.split) {
-      if (t >= t1) k = b; else if (t >= t0) k = lerp(a, b, (t - t0) / (t1 - t0));
-    }
-    return E.inOutCubic(clamp(k));
-  }
-  const canvas = document.createElement('div'); canvas.className = 'beat back'; canvas.style.cssText = 'left:0;top:0;width:1920px;height:1080px';
-  canvas.innerHTML = `<div class="panel" id="cv-green"><div class="grain" style="background-image:url(${grainURL})"></div></div>
-    <div class="panel paper" id="cv-paper"><div class="grain" style="opacity:.07;background-image:url(${grainURL})"></div></div>
-    <div id="win-shadow" class="abs" style="border-radius:0;box-shadow:0 40px 90px -30px rgba(0,0,0,.55),0 12px 30px -12px rgba(0,0,0,.35)"></div>`;
-  stage.appendChild(canvas);
-  const cvG = canvas.querySelector('#cv-green'), cvP = canvas.querySelector('#cv-paper'), wsh = canvas.querySelector('#win-shadow');
-  function renderCanvas(t) {
-    const k = splitK(t);
-    if (k <= 0) { canvas.classList.add('hidden'); return; }
-    canvas.classList.remove('hidden');
-    const paper = false;   // both split layouts use the green canvas
-    cvP.style.display = paper ? 'block' : 'none'; cvG.style.display = paper ? 'none' : 'block';
-    canvas.style.opacity = clamp(k * 5).toFixed(4);
-    const x0 = lerp(0, SR[0], k), y0 = lerp(0, SR[1], k), x1 = lerp(1920, SR[2], k), y1 = lerp(1080, SR[3], k);
-    Object.assign(wsh.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px', borderRadius: '0px' });
-  }
-
-  /* ---------- end card ---------- */
-  const endEl = document.createElement('div'); endEl.className = 'beat front'; endEl.style.cssText = 'left:0;top:0;width:1920px;height:1080px';
-  endEl.innerHTML = `<div class="panel"><div class="grain" style="background-image:url(${grainURL})"></div></div>
-    <div class="abs" style="left:0;right:0;top:300px;text-align:center">
-      <div class="ch-en" data-k="0">116 年青年百億海外圓夢基金 &nbsp;·&nbsp; 築夢工場組</div>
-      <div data-k="1" style="font:900 120px/1.1 var(--serif);color:var(--cream);letter-spacing:.08em;margin-top:40px">讓腦科學走進法庭</div>
-      <div data-k="2" style="font:600 40px/1.3 var(--serif);color:var(--gold2);letter-spacing:.22em;margin-top:26px">跨國見學神經法學的理論與實務</div>
-      <div data-k="3" style="margin-top:70px;font:500 28px/1.4 var(--sans);color:rgba(245,240,230,.80);letter-spacing:.14em">孔令妍 <span style="font:italic 600 28px var(--num);letter-spacing:.02em;color:var(--gold2)">Ling-Yen Kung</span> &nbsp;｜&nbsp; 國立陽明交通大學　百川學士學位學程</div>
+  // end card
+  slide('slide:end', `
+    <div class="abs" style="left:0;right:0;top:262px;text-align:center">
+      <div class="ch-en" data-k="0" style="letter-spacing:.34em">116 年青年百億海外圓夢基金　·　築夢工場組</div>
+      <div class="tt" style="margin-top:44px;font-size:120px"><span class="ln" data-k="1">讓腦科學走進法庭</span></div>
+      <div class="rule" data-k="2" style="margin:34px auto 0;width:520px"></div>
+      <div class="ch-sub" data-k="3" style="margin-top:28px;letter-spacing:.22em;color:var(--gold2)">跨國見學神經法學的理論與實務</div>
+      <div data-k="4" style="margin-top:70px;font:500 28px/1.4 var(--sans);color:rgba(245,240,230,.80);letter-spacing:.14em">孔令妍 <span style="font:italic 600 28px var(--num);letter-spacing:.02em;color:var(--gold2)">Ling-Yen Kung</span>　｜　國立陽明交通大學　百川學士學位學程</div>
+      <div data-k="5" style="margin-top:22px;font:600 22px/1.4 var(--label);color:rgba(230,204,156,.75);letter-spacing:.3em">UCSB　·　RUTGERS LAW　·　2027 – 2028</div>
     </div>
-    <div id="fade-black" class="abs" style="inset:0;background:#000;opacity:0"></div>`;
-  stage.appendChild(endEl);
-  const endParts = [...endEl.querySelectorAll('[data-k]')], fadeBlack = endEl.querySelector('#fade-black');
-  function renderEnd(t) {
-    const t0 = window.TL.end_card_t, T = window.TL.total;
-    if (t < t0) { endEl.classList.add('hidden'); return; }
-    endEl.classList.remove('hidden');
-    const pin = E.inOutCubic(prog(t, t0, .7));
-    endEl.style.clipPath = `inset(${((1 - pin) * 100).toFixed(3)}% 0 0 0)`;
-    endParts.forEach((p, i) => {
-      const k = E.outQuint(prog(t, t0 + .3 + i * .12, .8));
-      p.style.opacity = k; p.style.transform = `translateY(${((1 - k) * 26).toFixed(2)}px)`;
-      p.style.filter = k < .999 ? `blur(${((1 - k) * 8).toFixed(2)}px)` : 'none';
-    });
-    fadeBlack.style.opacity = E.inOutSine(prog(t, T - .75, .75)).toFixed(4);
+    <div id="fade-black" class="abs" style="inset:0;background:#000;opacity:0"></div>`, 'end');
+  function renderSlides(t) {
+    for (const o of slideEls) {
+      const { s, el, parts } = o;
+      if (t < s.t0 || t > s.t1 + .02) { el.classList.add('hidden'); continue; }
+      el.classList.remove('hidden');
+      const a0 = s.t0 + (o.animate === 'title' ? .12 : .22);            // content builds while the slide arrives
+      parts.forEach(p => {
+        const i = +p.dataset.k, at = a0 + i * (o.animate === 'title' ? .11 : .09);
+        const k = E.outQuint(prog(t, at, .75));
+        if (p.classList.contains('ln')) {                              // mask reveal: glyphs rise into the line
+          p.style.transform = `translateY(${((1 - k) * 105).toFixed(2)}%)`; p.style.opacity = 1;
+        } else if (p.classList.contains('rule')) {
+          p.style.transform = `scaleX(${E.inOutCubic(prog(t, at, .7)).toFixed(4)})`; p.style.opacity = 1;
+        } else if (p.tagName === 'g') {                                 // line-art icon draws itself
+          for (const pth of p.querySelectorAll('path,circle,line,polyline,rect,ellipse')) {
+            if (pth._len == null) { pth._len = pth.getTotalLength ? pth.getTotalLength() : 60; pth.style.strokeDasharray = `${pth._len} ${pth._len}`; }
+            pth.style.strokeDashoffset = (pth._len * (1 - E.inOutCubic(prog(t, at, 1.3)))).toFixed(2);
+          }
+        } else {
+          p.style.opacity = k.toFixed(4); p.style.transform = `translateX(${((1 - k) * 46).toFixed(2)}px)`;
+          p.style.filter = k < .999 ? `blur(${((1 - k) * 7).toFixed(2)}px)` : 'none';
+        }
+      });
+      for (const pi of el.querySelectorAll('[data-pi]')) {             // section progress bar fills for the current part
+        const bar = pi.querySelector('i');
+        const p = pi.classList.contains('done') ? 1 : pi.classList.contains('on') ? E.inOutCubic(prog(t, a0 + .35, .9)) : 0;
+        bar.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+      if (o.animate === 'end') el.querySelector('#fade-black').style.opacity = E.inOutSine(prog(t, window.TL.total - .8, .8)).toFixed(4);
+      if (o.render) o.render(el, t, s);
+    }
   }
 
   /* ---------- main ---------- */
@@ -346,20 +354,15 @@
       if (st && b.render) b.render(b.el, t, st);
       if (st && b.center && !b._c) { const r = b.el.getBoundingClientRect(); b.el.style.left = (parseFloat(b.el.style.left) - r.width / 2) + 'px'; b._c = 1; }
     }
-    const inEnd = t >= window.TL.end_card_t + .5;
-    renderCaptions(t, inEnd);
+    renderCaptions(t);
     renderPill(t);
-    renderChapters(t);
-    renderCanvas(t);
-    renderEnd(t);
+    renderSlides(t);
   };
-  window.G = { beat, hero, icon, U, CH, E, prog, clamp, lerp, splitK, grain: grainURL };
+  window.G = { beat, hero, icon, U, CH, SH, E, prog, clamp, lerp, grain: grainURL, slide, SLIDES };
   /* is anything drawn on this layer at time t? (lets the renderer skip empty frames) */
   window.layerBusy = function (layer) {
-    const sel = layer === 'back' ? '.back' : layer === 'glass' ? '.glass' : '.front';
-    for (const el of document.querySelectorAll(sel)) {
-      if (el.closest('.hidden')) continue;
-      if (el.classList.contains('hidden')) continue;
+    for (const el of document.querySelectorAll('.' + layer)) {
+      if (el.closest('.hidden') || el.classList.contains('hidden')) continue;
       const op = parseFloat(getComputedStyle(el).opacity);
       if (op > 0.002 && el.getClientRects().length) return true;
     }
