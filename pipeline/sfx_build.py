@@ -58,6 +58,16 @@ for tr in T['transitions']:
     elif ty in ('map_out', 'map_in'): pcue('soft', mid, -6)
     elif ty == 'lift': pcue('air', mid, -3)
     elif ty == 'cover': pcue('long', tr['t1'] + .2, -6); pcue('impact', tr['t1'] + .4, -4)
+# keep transition sounds off the first syllable of every line: peaks land >= 0.28 s before the first word
+PRE = json.load(open(f'{A}/onset_pre.json')) if os.path.exists(f'{A}/onset_pre.json') else {}
+firsts = [p['tl_in'] - PRE.get(p['id'], 0) for p in T['pieces']]
+fixed = []
+for (t, name, db, tr) in PRI:
+    for fw in firsts:
+        if fw - .28 < t < fw + .35:
+            t, db = fw - .28, db - 3                     # pull it ahead of the word and soften it
+    fixed.append((t, name, db, tr))
+PRI[:] = fixed
 # opening title slide: riser into the title landing, soft settle
 pcue('riser', .62, -6, trim_to=.45); pcue('hit', .64, -5); pcue('soft', 1.05, -9)
 # ---------- graphics events exported by the motion-graphics engine (gfx/cues.js) ----------

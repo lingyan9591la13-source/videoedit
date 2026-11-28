@@ -20,12 +20,36 @@ def fade(n, kind='in'):
 # ---------------- dialogue placement ----------------
 dia = np.zeros(N, np.float32); speech = np.zeros(N, bool)
 FADE_IN = {'default': .025}; FADE_OUT = {'default': .090, 'S07a': .012}
+from audio_env import env as _env, noise_floor as _nf
+def onset_pre(p, prev_tl_out):
+    """soft-attack pre-roll: start of the first syllable (first run > floor+12 dB that connects to the line, then its
+    attack > floor+6 dB), so glides like 「為」 are never clipped. Audio-only: the picture/caption timing is unchanged."""
+    db, hop = _env(p['clip']); nf = _nf(p['clip'])
+    i0 = int((p['a_in'] - .5) / hop); i1 = int((p['a_in'] + .3) / hop)
+    run = 0; start = None
+    for k in range(i1, i0, -1):                       # walk back from inside the first word
+        if db[k] > nf + 12: start = k; run = 0
+        else:
+            run += 1
+            if run >= 12: break
+    if start is None: return 0.0
+    k = start
+    while k > i0 and db[k - 1] > nf + 6 and (start - k) * hop < .08: k -= 1
+    pre = p['a_in'] - k * hop + .02
+    return float(min(max(0.0, pre), max(0.0, p['tl_in'] - prev_tl_out - .06)))
+PRE = {}
+_prev = 0.0
 for p in T['pieces']:
-    x = src(p['clip']); a, b = int(round(p['a_in'] * SR)), int(round(p['a_out'] * SR))
+    PRE[p['id']] = onset_pre(p, _prev); _prev = p['tl_out']
+print('onset pre-roll (s):', {k: round(v, 2) for k, v in PRE.items() if v > .025})
+json.dump(PRE, open(f'{A}/onset_pre.json', 'w'))
+for p in T['pieces']:
+    pre = PRE[p['id']]
+    x = src(p['clip']); a, b = int(round((p['a_in'] - pre) * SR)), int(round(p['a_out'] * SR))
     seg = x[a:b].copy()
     fi = int(FADE_IN['default'] * SR); fo = int(FADE_OUT.get(p['id'], FADE_OUT['default']) * SR)
     seg[:fi] *= fade(fi, 'in'); seg[-fo:] *= fade(fo, 'out')
-    o = int(round(p['tl_in'] * SR)); dia[o:o + len(seg)] += seg
+    o = int(round((p['tl_in'] - pre) * SR)); dia[o:o + len(seg)] += seg
 sf.write(f'{A}/dialogue_raw.wav', dia, SR, subtype='FLOAT')
 
 # ---------------- pause attenuation (breaths / mouth noise between phrases) ----------------
