@@ -19,7 +19,7 @@ def fade(n, kind='in'):
 
 # ---------------- dialogue placement ----------------
 dia = np.zeros(N, np.float32); speech = np.zeros(N, bool)
-FADE_IN = {'default': .025}; FADE_OUT = {'default': .060, 'S07a': .012}
+FADE_IN = {'default': .025}; FADE_OUT = {'default': .090, 'S07a': .012}
 for p in T['pieces']:
     x = src(p['clip']); a, b = int(round(p['a_in'] * SR)), int(round(p['a_out'] * SR))
     seg = x[a:b].copy()
@@ -40,6 +40,8 @@ for c in T['captions']:
     t0 = c['chars'][0]['t'] - .12; t1 = c['t1'] + .10
     active[max(0, int(t0 / .01)):min(nh, int(t1 / .01))] = True
 active |= loud & np.convolve(active, np.ones(41), 'same').astype(bool)     # extend into adjacent voiced energy
+soft = e > nf + 7                                                          # word tails / soft decays near speech are kept
+active |= soft & np.convolve(active, np.ones(71), 'same').astype(bool)
 # hangover / pre-roll so word onsets & tails are never touched
 k = np.ones(9); act = np.convolve(active.astype(float), k, 'same') > 0
 gain_db = np.where(act, 0.0, -10.0)

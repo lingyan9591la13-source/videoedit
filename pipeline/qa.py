@@ -90,7 +90,7 @@ for p in T['pieces']:
 from collections import Counter
 cn = Counter(t['type'] for t in T['transitions'])
 say('\n## 轉場')
-say(f"- 共 {len(T['transitions'])} 個投影片式轉場：" + '、'.join(f'{k} ×{v}' for k, v in cn.items()) + '；全部 cubic in-out 緩動＋180° 快門動態模糊')
+say(f"- 共 {len(T['transitions'])} 個接點：" + '、'.join(f'{k} ×{v}' for k, v in cn.items()) + '；推移類轉場為 cubic in-out 緩動＋180° 快門動態模糊，同段落內的鏡位切換為直切')
 # 5. dialogue splices: discontinuity check in the edited dialogue stem
 say('\n## 對白剪接點檢查')
 x, sr = sf.read(f'{W}/audio/dialogue.wav', dtype='float32'); x = x if x.ndim == 1 else x.mean(1)

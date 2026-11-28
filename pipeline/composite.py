@@ -62,10 +62,10 @@ def cam(seg, pid):
 def sim(p):
     a, b, tx, ty = p
     return np.array([[a, -b, tx], [b, a, ty], [0, 0, 1]], np.float64)
-def place_m(ox, sc):
-    return np.array([[sc, 0, 960 - sc * 960 + ox], [0, sc, 540 - sc * 540], [0, 0, 1]], np.float64)
+def place_m(ox, sc, oy=0.0):
+    return np.array([[sc, 0, 960 - sc * 960 + ox], [0, sc, 540 - sc * 540 + oy], [0, 0, 1]], np.float64)
 def frame_matrix(e):
-    _, pid, seg, k, s, cx, cy, rot, ox, sc = e
+    pid, seg, k, s, cx, cy, rot = e[1:8]
     a = math.radians(rot); ca, sa = math.cos(a), math.sin(a)
     V = np.array([[s * ca, -s * sa, 960 - s * (ca * cx - sa * cy)], [s * sa, s * ca, 540 - s * (sa * cx + ca * cy)], [0, 0, 1]], np.float64)
     P, C = cam(seg, pid); k = min(k, len(P) - 1)
@@ -130,6 +130,7 @@ def rgba(path):
     return cv2.cvtColor(im[..., :3], cv2.COLOR_BGR2RGB).astype(np.float32) / 255, a
 
 YYo, XXo = np.mgrid[0:1080, 0:1920].astype(np.float32)
+ONES = np.ones((1080, 1920), np.float32)
 VIGN = (1 - .045 * (((XXo - 960) / 960) ** 2 + ((YYo - 540) / 700) ** 2)).astype(np.float32)[..., None]
 # transition backdrop: deep brand green with a soft centre lift (the "presentation" table the slides move across)
 BG = np.empty((1080, 1920, 3), np.float32); BG[:] = np.array([0x16, 0x35, 0x2C], np.float32) / 255
@@ -207,28 +208,29 @@ def main():
             o = BG.copy()
             slide = rgba_async(f'{GFX}/slide/{f:05d}.png')
             for lay in ('front', 'back'): rgba_async(f'{GFX}/{lay}/{f:05d}.png')
-            moving = fr['tr'] is not None
-            for e in els:
+            ty = fr['tr']
+            for ei, e in enumerate(els):
+                ox, sc_, oy, op, br, mbx, mby = (e[8:15] if e[0] == 'shot' else e[2:9])
+                Pl = place_m(ox, sc_, oy)
                 if e[0] == 'shot':
                     s8, _ = prep_shot(e, None, t, f)
-                    M, lam = frame_matrix(e); Pm = place_m(e[8], e[9]) @ M
-                    img = cv2.warpAffine(s8, Pm[:2], (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT).astype(np.float32) / 255
-                    Pl = place_m(e[8], e[9])
-                    img = img * cv2.warpAffine(VIGN, Pl[:2], (1920, 1080), flags=cv2.INTER_LINEAR, borderValue=1.0)[..., None]
+                    M, lam = frame_matrix(e)
+                    img = cv2.warpAffine(s8, (Pl @ M)[:2], (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT).astype(np.float32) / 255
+                    img *= cv2.warpAffine(VIGN, Pl[:2], (1920, 1080), flags=cv2.INTER_LINEAR, borderValue=1.0)[..., None]
                 else:
-                    Pl = place_m(e[2], e[3])
-                    if slide is None:
-                        continue
+                    if slide is None: continue
                     img = cv2.warpAffine(slide[0], Pl[:2], (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-                cov = cv2.warpAffine(np.ones((1080, 1920), np.float32), Pl[:2] if e[0] == 'slide' else place_m(e[8], e[9])[:2], (1920, 1080),
-                                     flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)[..., None]
-                if moving and fr['tr'] != 'push':
-                    sh = cv2.GaussianBlur(np.roll(cov[..., 0], 22, axis=0), (0, 0), 26)[..., None]
-                    o *= (1 - .42 * sh)
-                o = o * (1 - cov) + img * cov
-            if fr['mb'] > 1.0:
-                kx = int(round(fr['mb'])) | 1
-                o = cv2.blur(o, (kx, 1))
+                cov = cv2.warpAffine(ONES, Pl[:2], (1920, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)[..., None]
+                if br != 1: img *= br
+                kx, ky = (int(round(mbx)) | 1) if mbx > 1 else 1, (int(round(mby)) | 1) if mby > 1 else 1
+                if kx > 1 or ky > 1:
+                    img = cv2.blur(img, (kx, ky)); cov = cv2.blur(cov[..., 0], (kx, ky))[..., None]
+                moving = (mbx > .3 or mby > .3)
+                if ty in ('chapter_out', 'chapter_in', 'rise', 'lift', 'cover') and moving:
+                    shd = cv2.GaussianBlur(np.roll(cov[..., 0], 22, axis=0), (0, 0), 26)[..., None]
+                    o *= (1 - .42 * shd)
+                a_ = cov * op
+                o = o * (1 - a_) + img * a_
         ui = rgba_async(f'{GFX}/ui/{f:05d}.png')
         if ui is not None:
             uc, ua = ui

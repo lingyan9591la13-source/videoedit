@@ -12,10 +12,10 @@ FPS = L['fps']; N = int(round(L['total'] * FPS))
 pieces = {p['id']: p for p in L['pieces']}
 shots = {s['id']: s for s in L['shots']}
 TR = L['transitions']
-# transition styles: scale dip at mid-move (the "slide deck" feel), gutter between slides (px)
-STYLE = {'push': (0.035, 28), 'deck': (0.085, 64), 'chapter_out': (0.07, 64), 'chapter_in': (0.07, 64), 'end': (0.085, 64)}
-
+# element = [..., ox, sc, oy, op, br, mbx, mby]: placement (shift x, scale about centre, shift y), opacity, brightness,
+# per-element motion blur (px, 180° shutter). Draw order = list order (back to front).
 def ease(x): x = min(1, max(0, x)); return 4 * x ** 3 if x < .5 else 1 - (-2 * x + 2) ** 3 / 2
+def sine(x): x = min(1, max(0, x)); return -(math.cos(math.pi * x) - 1) / 2
 
 def cam(pid, t):
     fr = dict(L['frame'][pid])
@@ -25,45 +25,58 @@ def cam(pid, t):
             fr = dict(fr, **{k: a[k] + (b[k] - a[k]) * e for k in ('s', 'cx', 'cy')})
     return fr['s'], fr['cx'], fr['cy'], fr['rot']
 
-def shot_el(pid, t, ox=0.0, sc=1.0):
+def shot_el(pid, t, pl=(0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0)):
     sh = shots[pid]; seg = sh['seg']
     src_t = min(max(t + sh['src_at_tl0'], sh['safe_in']), sh['safe_out'])       # freeze outside the picture-safe range
     k = int(round((src_t - SEGS[seg]['vin']) * 60)); k = max(0, min(k, int((SEGS[seg]['vout'] - SEGS[seg]['vin']) * 60) - 2))
     s, cx, cy, rot = cam(pid, t)
-    return ['shot', pid, seg, k, round(s, 5), round(cx, 3), round(cy, 3), rot, round(ox, 3), round(sc, 5)]
+    return ['shot', pid, seg, k, round(s, 5), round(cx, 3), round(cy, 3), rot] + [round(v, 4) for v in pl]
 
-def el(ident, t, ox=0.0, sc=1.0):
-    return ['slide', ident, round(ox, 3), round(sc, 5)] if ident.startswith('slide:') else shot_el(ident, t, ox, sc)
+def el(ident, t, pl=(0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0)):
+    return ['slide', ident] + [round(v, 4) for v in pl] if ident.startswith('slide:') else shot_el(ident, t, pl)
 
-def placement(tr, t):
-    dip, gut = STYLE[tr['type']]
-    p = (t - tr['t0']) / (tr['t1'] - tr['t0']); p = min(1, max(0, p))
-    sc = 1 - dip * math.sin(math.pi * p)
-    D = (1920 + gut) * sc
-    x = -ease(p) * D
-    return x, x + D, sc
+def placements(tr, t):
+    """placement tuples for (A = outgoing, B = incoming) and the draw order."""
+    p = (t - tr['t0']) / (tr['t1'] - tr['t0']); p = min(1, max(0, p)); e = ease(p); ty = tr['type']
+    if ty in ('chapter_out', 'chapter_in', 'slide', 'rise'):
+        dip, gut = {'slide': (.03, 28), 'rise': (.06, 48)}.get(ty, (.07, 64))
+        sc = 1 - dip * math.sin(math.pi * p)
+        if ty == 'rise':
+            D = (1080 + gut) * sc; return (0, sc, -e * D, 1, 1), (0, sc, -e * D + D, 1, 1), 'AB', 'y'
+        D = (1920 + gut) * sc; return (-e * D, sc, 0, 1, 1), (-e * D + D, sc, 0, 1, 1), 'AB', 'x'
+    if ty in ('map_out', 'map_in'):                     # zoom-fade: dive into / out of the map
+        f = sine(p); return (0, 1 + .09 * e, 0, 1, 1), (0, .94 + .06 * e, 0, f, 1), 'AB', None
+    if ty == 'lift':                                    # title slide lifts away, revealing the speaker settling in
+        return (0, 1, -e * 1110, 1, 1), (0, 1.05 - .05 * e, 0, 1, .55 + .45 * e), 'BA', 'yA'
+    if ty == 'cover':                                   # end card rises over the last shot
+        return (0, 1 - .04 * e, 0, 1, 1 - .35 * e), (0, 1, (1 - e) * 1110, 1, 1), 'AB', 'yB'
+    raise ValueError(ty)
 
 frames = []
 for f in range(N):
     t = f / FPS
     tr = next((x for x in TR if x['t0'] <= t < x['t1']), None)
     if tr is not None:
-        xa, xb, sc = placement(tr, t)
-        xa2, _, _ = placement(tr, t + 1 / FPS); xa0, _, _ = placement(tr, t - 1 / FPS)
-        mb = 0.5 * abs(xa2 - xa0) / 2                                         # 180° shutter
-        els = [el(tr['a'], t, xa, sc), el(tr['b'], t, xb, sc)]
-        frames.append(dict(el=els, mb=round(mb, 2), tr=tr['type']))
+        pa, pb, order, ax = placements(tr, t)
+        na, nb, _, _ = placements(tr, min(tr['t1'], t + 1 / FPS)); qa, qb, _, _ = placements(tr, max(tr['t0'], t - 1 / FPS))
+        def blur(cur, nx, pv, axis):
+            if axis is None: return 0.0, 0.0
+            dx = .5 * abs(nx[0] - pv[0]) / 2; dy = .5 * abs(nx[2] - pv[2]) / 2
+            return (dx, 0.0) if axis == 'x' else (0.0, dy)
+        mba = blur(pa, na, qa, None if ax in (None, 'yB') else ('x' if ax == 'x' else 'y'))
+        mbb = blur(pb, nb, qb, None if ax in (None, 'yA') else ('x' if ax == 'x' else 'y'))
+        A = el(tr['a'], t, tuple(pa) + mba); B = el(tr['b'], t, tuple(pb) + mbb)
+        frames.append(dict(el=[A, B] if order == 'AB' else [B, A], tr=tr['type']))
         continue
-    # chapter slide holding, end card, or a single shot
     ch = next((c for c in L['chapters'] if c['t0'] <= t < c['t1']), None)
-    if ch is not None and not any(s['tl_start'] <= t < s['tl_end'] for s in shots.values()):
-        frames.append(dict(el=[['slide', ch['id'], 0.0, 1.0]], mb=0, tr=None)); continue
-    if ch is not None and ch['id'] == 'slide:end' and t >= [x for x in TR if x['type'] == 'end'][0]['t1']:
-        frames.append(dict(el=[['slide', 'slide:end', 0.0, 1.0]], mb=0, tr=None)); continue
-    sh = next((s for s in L['shots'] if s['tl_start'] <= t < s['tl_end']), None)
+    if ch is not None and not any(s_['tl_start'] <= t < s_['tl_end'] for s_ in shots.values()):
+        frames.append(dict(el=[el(ch['id'], t)], tr=None)); continue
+    if ch is not None and ch['id'] == 'slide:end' and t >= [x for x in TR if x['type'] == 'cover'][0]['t1']:
+        frames.append(dict(el=[el('slide:end', t)], tr=None)); continue
+    sh = next((s_ for s_ in L['shots'] if s_['tl_start'] <= t < s_['tl_end']), None)
     if sh is None:
-        frames.append(dict(el=[['slide', ch['id'] if ch else 'slide:end', 0.0, 1.0]], mb=0, tr=None)); continue
-    frames.append(dict(el=[shot_el(sh['id'], t)], mb=0, tr=None))
+        frames.append(dict(el=[el(ch['id'] if ch else 'slide:end', t)], tr=None)); continue
+    frames.append(dict(el=[shot_el(sh['id'], t)], tr=None))
 
 json.dump(dict(N=N, fps=FPS, frames=frames), open(f'{W}/vcam.json', 'w'))
 # browser copy: the camera of the (single) visible shot, for world-anchored type
@@ -80,7 +93,7 @@ bad = 0; worst = 0.0
 for fr in frames:
     for e in fr['el']:
         if e[0] != 'shot': continue
-        _, pid, seg, k, s, cx, cy, rot, ox, sc = e
+        pid, seg, k, s, cx, cy, rot = e[1:8]
         a = math.radians(rot); Rt = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
         for xo, yo in ((0, 0), (1920, 0), (0, 1080), (1920, 1080)):
             p = np.array([cx, cy]) + Rt @ (np.array([xo - 960, yo - 540]) / s)

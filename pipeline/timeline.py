@@ -15,30 +15,34 @@ def q(t):  # quantize to frame grid
     return round(t * FPS) / FPS
 
 # ---- audio pieces (source seconds) --------------------------------------------------------------------------
-#  id      seg     sec    a_in     a_out    gap   safe_in  safe_out   transition INTO this piece
+# a_out = where the last syllable has fully decayed (energy < noise floor + 6 dB), never into the next word.
+# transition INTO each piece: lift (title), cut (camera switch inside a section), rise (new section), chapter / map
+# (slide pushed in, then pushed out to the speaker), slide (speaker changes side), hidden (splice under a slide).
+#  id      seg     sec    a_in     a_out    gap   safe_in  safe_out   transition
 PIECES = [
- ('S01a', 'N01a', 'S01', 2.10,   5.74,   None, 1.10,   6.40,   'intro'),
- ('S01b', 'N01b', 'S01', 18.47,  36.62,  0.16, 17.80,  36.75,   'push'),
- ('S02',  'S02',  'S02', 43.40,  64.00,  0.60, 42.95,  64.75,   'deck'),
+ ('S01a', 'N01a', 'S01', 2.08,   5.74,   None, 1.10,   6.40,   'lift'),
+ ('S01b', 'N01b', 'S01', 18.47,  36.62,  0.16, 17.80,  36.75,   'cut'),
+ ('S02',  'S02',  'S02', 43.40,  64.00,  0.85, 42.95,  64.75,   'rise'),
  ('S03',  'S03',  'S03', 71.40,  94.10,  0.80, 70.80,  93.95,   'chapter'),
- ('S04',  'S04',  'S04', 211.53, 228.00, 0.60, 210.90, 227.95,  'chapter'),
- ('S05a', 'S05a', 'S05', 185.02, 201.56, 0.80, 184.40, 202.20,  'chapter'),
- ('S05b', 'N05b', 'S05', 295.70, 301.93, 0.30, 295.10, 301.92,  'push'),
- ('S06a', 'N06a', 'S06', 245.84, 251.90, 0.60, 245.80, 252.60,  'deck'),
- ('S06b', 'S06',  'S06', 7.43,   14.56,  0.30, 7.00,   14.68,   'push'),
- ('S07a', 'S07',  'S07', 62.08,  62.795, 0.80, 62.10,  62.80,   'chapter'),
- ('S07b', 'S07',  'S07', 64.40,  69.48,  0.12, 63.60,  70.20,   'hidden'),
- ('S07c', 'N07c', 'S07', 280.52, 285.96, 0.28, 280.00, 286.60,  'push'),
- ('S07d', 'S07',  'S07', 75.96,  82.88,  0.28, 75.50,  82.95,   'push'),
- ('S08a', 'S08',  'S08', 150.83, 162.81, 0.60, 150.30, 163.30,  'deck'),
- ('S08b', 'N08b', 'S08', 316.16, 323.20, 0.28, 315.75, 323.80,  'push'),
- ('S08c', 'S08',  'S08', 170.44, 173.45, 0.28, 170.35, 175.60,  'push'),
+ ('S04',  'S04',  'S04', 211.53, 228.05, 0.65, 210.90, 227.95,  'map'),
+ ('S05a', 'S05a', 'S05', 184.99, 201.56, 0.80, 184.40, 202.20,  'chapter'),
+ ('S05b', 'N05b', 'S05', 295.69, 301.93, 0.35, 295.10, 301.92,  'slide'),
+ ('S06a', 'N06a', 'S06', 245.83, 251.90, 0.85, 245.80, 252.60,  'rise'),
+ ('S06b', 'S06',  'S06', 7.43,   14.70,  0.30, 7.00,   14.68,   'cut'),
+ ('S07a', 'S07',  'S07', 62.05,  62.795, 0.80, 62.10,  62.80,   'chapter'),
+ ('S07b', 'S07',  'S07', 64.40,  69.49,  0.12, 63.60,  70.20,   'hidden'),
+ ('S07c', 'N07c', 'S07', 280.51, 285.96, 0.28, 280.00, 286.60,  'cut'),
+ ('S07d', 'S07',  'S07', 75.95,  82.94,  0.28, 75.50,  82.95,   'cut'),
+ ('S08a', 'S08',  'S08', 150.83, 162.90, 0.85, 150.30, 163.30,  'rise'),
+ ('S08b', 'N08b', 'S08', 316.16, 323.20, 0.28, 315.75, 323.80,  'cut'),
+ ('S08c', 'S08',  'S08', 170.44, 173.77, 0.28, 170.35, 175.60,  'cut'),
 ]
-INTRO_LEAD = 2.45          # timeline time of the first word (opening title slide 0-1.9 s, deck push into S01a 1.9-2.7 s)
-TITLE_PUSH = (1.90, 2.70)
-OUTRO_HOLD = 1.35          # picture holds on her after 「謝謝委員」 before the end-card push
+INTRO_LEAD = 2.45          # timeline time of the first word (title slide lifts away 1.9-2.75 s)
+TITLE_LIFT = (1.90, 2.75)
+OUTRO_HOLD = 1.60          # picture stays on her after 「謝謝委員」 has fully decayed, then the end card covers
 END_CARD = 2.75            # seconds of end card (incl. fade to black)
-DUR = {'push': 0.50, 'deck': 0.80, 'chapter': 0.70, 'end': 0.80}
+DUR = {'rise': 0.75, 'chapter_out': 0.70, 'chapter_in': 0.70, 'map_out': 0.65, 'map_in': 0.65, 'slide': 0.50, 'cover': 0.90}
+TAIL = 0.12                # section transitions start this long after the last syllable has decayed
 CHAPTERS = {
  'S03':  dict(part='02', title='海外連結', en='OVERSEAS PARTNERS', sub='美西 UCSB　→　美東 Rutgers'),
  'S04':  dict(part='map', in_at=4.05),     # route map slide (美西 → 美東) during 「12 月下旬不離境，透過 J-1 同類別轉換」
@@ -55,50 +59,44 @@ def build():
         s_in, s_out = max(s_in, S['vin']), min(s_out, S['vout'] - 1 / 60)
         pieces.append(dict(id=pid, seg=seg, sec=sec, clip=S['clip'], a_in=a_in, a_out=a_out, tl_in=tl_in, tl_out=tl_out,
                            off=tl_in - a_in, safe_in=s_in, safe_out=s_out, tr=tr))
-    # ---- transitions between consecutive VISIBLE shots -------------------------------------------------------
-    trans = [dict(type='deck', t0=TITLE_PUSH[0], t1=TITLE_PUSH[1], a='slide:title', b=pieces[0]['id'])]
-    chapters = [dict(id='slide:title', part='title', t0=0.0, t1=TITLE_PUSH[1])]
-    vis = [p for p in pieces if p['tr'] != 'hidden' or True]
+    P_ = {p['id']: p for p in pieces}
+    def out_start(a):   # after her last syllable has decayed, but before she leans to the camera
+        return q(min(a['tl_out'] + TAIL, a['safe_out'] + a['off'] - 0.05))
+    trans = [dict(type='lift', t0=TITLE_LIFT[0], t1=TITLE_LIFT[1], a='slide:title', b=pieces[0]['id'])]
+    chapters = [dict(id='slide:title', part='title', t0=0.0, t1=TITLE_LIFT[1])]
     for i in range(1, len(pieces)):
         a, b = pieces[i - 1], pieces[i]
         if b['tr'] == 'hidden':
             continue
-        if a['tr'] == 'chapter' and b['tr'] == 'hidden':
-            continue
-        out_id = a['id'] if not (pieces[i - 1]['tr'] == 'chapter' and i + 1 < len(pieces) and pieces[i]['tr'] == 'hidden') else a['id']
-        if b['tr'] == 'push':
-            mid = (a['tl_out'] + b['tl_in']) / 2
-            d = DUR['push']; trans.append(dict(type='push', t0=q(mid - d / 2), t1=q(mid + d / 2), a=a['id'], b=b['id']))
-        elif b['tr'] == 'deck':
-            d = DUR['deck']; t0 = q(a['tl_out'] - 0.10); trans.append(dict(type='deck', t0=t0, t1=q(t0 + d), a=a['id'], b=b['id']))
-        elif b['tr'] == 'chapter':
-            c = dict(CHAPTERS[b['id']]); d = DUR['chapter']
-            # the shot that finally appears after the slide (S07a is audio-only: its picture is never shown)
+        if b['tr'] == 'cut':                                     # camera switch: a few frames before her next syllable
+            tc = q(max(b['tl_in'] - 0.05, a['tl_out'] + 0.02))
+            trans.append(dict(type='cut', t0=tc, t1=tc, a=a['id'], b=b['id']))
+        elif b['tr'] in ('rise', 'slide'):
+            d = DUR[b['tr']]; t0 = out_start(a); trans.append(dict(type=b['tr'], t0=t0, t1=q(t0 + d), a=a['id'], b=b['id']))
+        elif b['tr'] in ('chapter', 'map'):
+            c = dict(CHAPTERS[b['id']]); k = 'map' if b['tr'] == 'map' else 'chapter'
             nxt = pieces[i + 1] if (i + 1 < len(pieces) and pieces[i + 1]['tr'] == 'hidden') else b
-            t0 = q(a['tl_out'] - 0.10)
+            t0 = out_start(a)
             t_in0 = q(max(b['tl_in'] + c.get('in_at', 0.45), (nxt['tl_in'] + 0.05) if nxt is not b else 0))
-            trans.append(dict(type='chapter_out', t0=t0, t1=q(t0 + d), a=a['id'], b='slide:' + c['part']))
-            trans.append(dict(type='chapter_in', t0=t_in0, t1=q(t_in0 + d), a='slide:' + c['part'], b=nxt['id']))
-            c.update(t0=t0, t1=q(t_in0 + d), id='slide:' + c['part'], sec=b['sec']); chapters.append(c)
-    # ---- freezes may only happen while the picture is moving: pull a transition earlier if the outgoing shot runs out
-    #      of safe frames before it starts, push it later if the incoming shot has no safe frames until after it ends.
-    P_ = {p['id']: p for p in pieces}
+            trans.append(dict(type=k + '_out', t0=t0, t1=q(t0 + DUR[k + '_out']), a=a['id'], b='slide:' + c['part']))
+            trans.append(dict(type=k + '_in', t0=t_in0, t1=q(t_in0 + DUR[k + '_in']), a='slide:' + c['part'], b=nxt['id']))
+            c.update(t0=t0, t1=q(t_in0 + DUR[k + '_in']), id='slide:' + c['part'], sec=b['sec']); chapters.append(c)
+    # freezes may only happen while the picture is moving (never on a cut)
     for t in trans:
         d = t['t1'] - t['t0']
-        if t['a'] in P_:
-            a = P_[t['a']]; tf = a['safe_out'] + a['off']          # timeline time where the outgoing picture freezes
-            if tf - 0.05 < t['t0']:
-                t['t0'] = q(tf - 0.05); t['t1'] = q(t['t0'] + d)
-        if t['b'] in P_:
-            b = P_[t['b']]; tg = b['safe_in'] + b['off']           # timeline time where the incoming picture starts moving
-            if tg + 0.05 > t['t1']:
-                t['t1'] = q(tg + 0.05); t['t0'] = q(t['t1'] - d)
+        if d <= 0: continue
+        lo = (P_[t['a']]['safe_out'] + P_[t['a']]['off'] - 0.05) if t['a'] in P_ else 1e9    # must start by this
+        hi = (P_[t['b']]['safe_in'] + P_[t['b']]['off'] + 0.05) if t['b'] in P_ else -1e9    # must end after this
+        t0 = min(t['t0'], lo); t1 = max(t0 + d, hi)
+        if t1 - t0 > d and t0 + d >= hi: t1 = t0 + d
+        if t0 < t['t0'] and t1 - d > t0 and hi < t0 + d: t1 = t0 + d
+        t['t0'], t['t1'] = q(t0), q(t1)
     for c in chapters:
         if c['id'] == 'slide:title': continue
         c['t0'] = [t['t0'] for t in trans if t['b'] == c['id']][0]; c['t1'] = [t['t1'] for t in trans if t['a'] == c['id']][0]
     last = pieces[-1]
     t_end0 = q(last['tl_out'] + OUTRO_HOLD)
-    trans.append(dict(type='end', t0=t_end0, t1=q(t_end0 + DUR['end']), a=last['id'], b='slide:end'))
+    trans.append(dict(type='cover', t0=t_end0, t1=q(t_end0 + DUR['cover']), a=last['id'], b='slide:end'))
     total = q(t_end0 + END_CARD)
     chapters.append(dict(id='slide:end', part='end', t0=t_end0, t1=total))
     # ---- shot windows: from the start of the transition that brings it in, to the end of the one that takes it out

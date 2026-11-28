@@ -133,6 +133,7 @@ body{position:relative;font-family:var(--sans);-webkit-font-smoothing:antialiase
 .cap2{position:absolute;bottom:0;font:600 46px/1.2 var(--sans);letter-spacing:.05em;color:#fff;white-space:nowrap;
   text-shadow:0 0 2px rgba(0,0,0,.85),0 2px 4px rgba(0,0,0,.55),0 0 22px rgba(0,0,0,.42),0 0 46px rgba(0,0,0,.25)}
 .cap2 .c{display:inline-block}
+.cap2 .c.kw{color:#F2D9A2;font-weight:800}
 /* chapter indicator as plain text */
 #pill2{position:absolute;left:96px;top:62px;display:flex;align-items:center;gap:18px;white-space:nowrap}
 #pill2 .no{font:700 18px/1 var(--label);letter-spacing:.34em;color:var(--wine)}
@@ -180,6 +181,11 @@ body.debug #dbg{display:block}
 <script src="map_data.js"></script>
 <script src="timeline_data.js"></script>
 <script src="vcam_data.js"></script>
+<script>/* the one key term per caption that is coloured as she says it */
+window.KEYTERMS = ['科學轉譯者', '國民法官制度', '國科會計畫', 'IRB', '優等與佳作', '二十場', '赴美第一線', '轉譯力', '208 天', '101 天', 'Roskies',
+  'Kelly–Frye', '刑法第 19 條', 'J-1', '正式邀請函', '107 天', '心神喪失判例', '最新證據標準', '結案國科會計畫', '西班牙', '三十場', '十四次',
+  '兩校圖書館', '六位專家', '雙向交流', '全英文簡報', '個人研究成果', '法哲學', '識讀手冊', '八場', '四百八十人', '兩篇專文', '研討會發表',
+  '司法醫療機構', 'J-1', '七成五', '實查報價', '四千四百元', '跨出這一步', '法律與腦科學', '神經法學', '謝謝委員'];</script>
 </head>
 <body>
 <div id="dbg"></div>

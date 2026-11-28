@@ -25,7 +25,7 @@
     } });
 
   /* ================= S01a 「各位委員好，我是…孔令妍」 (close-up, speaker right) ================= */
-  tb({ shot: 'S01a', tin: U('S01', 1)[0] - .05, tout: END('S01a'), x: 110, y: 286, w: 760,
+  tb({ shot: 'S01a', tin: U('S01', 1)[0] - .05, tout: END('S01a'), x: 110, y: 286, w: 760, enter: 'wipe',
     html: `${K('APPLICANT', '申請人')}${G(22)}
       <div class="h1" ${wp(U('S01', 1)[0] + .12, .65)} style="font-size:136px;letter-spacing:.1em">孔令妍</div>
       <div class="en" data-fx="rise" ${at(U('S01', 1)[0] + .4)} style="margin-top:10px">Ling-Yen Kung</div>${G(26)}
@@ -33,20 +33,20 @@
       <div class="bd" data-fx="rise" ${at(CH('S01', 1, '百'))}>百川學士學位學程　<span class="wine" ${mk(CH('S01', 1, '大', 1))}>大三</span></div>` });
 
   /* ================= S01b 主修 → 策展 → 報告 → 國民法官 → 科學轉譯者 (speaker right) ================= */
-  tb({ shot: 'S01b', tin: U('S01', 2)[0] - .05, tout: U('S01', 4)[0] - .15, x: 104, y: 236, w: 780,
+  tb({ shot: 'S01b', tin: U('S01', 2)[0] - .05, tout: U('S01', 4)[0] - .15, x: 104, y: 236, w: 780, enter: 'left',
     html: `${K('MAJORS', '主修 × 雙主修')}${G(30)}
       <div data-fx="rise" ${at(CH('S01', 2, '法'))}><div class="sm wine" style="font-weight:800">主修</div><div class="h2" style="font-size:80px">法律</div></div>${G(26)}
       <div data-fx="rise" ${at(CH('S01', 2, '雙'))}><div class="sm wine" style="font-weight:800">雙主修　·　校自學學士</div>
         <div class="h2" ${wp(U('S01', 3)[0], .8)} style="font-size:60px;line-height:1.22"><span ${mk(CH('S01', 3, '神') + .1, .6)}>神經精神醫學</span>與<br><span ${mk(CH('S01', 3, '應') + .1, .6)}>應用醫學科學</span></div></div>` });
-  tb({ shot: 'S01b', tin: U('S01', 4)[0] - .15, tout: U('S01', 6)[0] - .1, x: 104, y: 290, w: 780,
+  tb({ shot: 'S01b', tin: U('S01', 4)[0] - .15, tout: U('S01', 6)[0] - .1, x: 104, y: 290, w: 780, enter: 'rise',
     html: `${K('CURATION', '高三策展')}${G(26)}
       <div class="h1" ${wp(CH('S01', 4, '八') - .15, .75)} style="font-size:82px">《八尺門的辯護人》</div>${G(18)}
       <div class="bd" data-d=".25">社會議題展</div>
       <div class="h3 wine" data-fx="rise" ${at(U('S01', 5)[0])} style="font-size:56px"><span ${ul(CH('S01', 5, '鑑'), .6)}>精神鑑定展區</span></div>${G(14)}
-      <div class="sm" data-fx="rise" ${at(U('S01', 5)[0] + .3)}>2024　·　高雄市立圖書館</div>` });
+` });
   photo({ shot: 'S01b', src: 'exhibit', tin: CH('S01', 4, '策') - .05, tout: U('S01', 6)[0] - .1, x: 1404, y: 178, w: 470, h: 438, drift: 1.2,
     tag: 'FIG.', cap: '2024 《八尺門的辯護人》社會議題展' });
-  tb({ shot: 'S01b', tin: U('S01', 6)[0] - .1, tout: U('S01', 7)[0] - .1, x: 104, y: 262, w: 780,
+  tb({ shot: 'S01b', tin: U('S01', 6)[0] - .1, tout: U('S01', 7)[0] - .1, x: 104, y: 262, w: 780, enter: 'wipe',
     html: `${K('THE TURNING POINT', '我看見')}${G(26)}
       <div class="h1" ${wp(CH('S01', 6, '一') - .1, .6)} style="font-size:114px">一份報告</div>
       <div class="row" style="gap:18px;margin:16px 0 10px 6px">
@@ -59,7 +59,7 @@
     kicker: { html: '法庭正缺一位<div class="en" style="margin-top:12px">THE MISSING TRANSLATOR</div>', x: 140, y: 140, tin: U('S01', 8)[0] - .05 } });
 
   /* ================= S02 實績根基 (speaker right → numbered list left) ================= */
-  tb({ shot: 'S02', tin: U('S02', 0)[0] - .05, tout: U('S02', 6)[0] - .1, x: 96, y: 150, w: 860,
+  tb({ shot: 'S02', tin: U('S02', 0)[0] - .05, tout: U('S02', 6)[0] - .1, x: 96, y: 150, w: 860, enter: 'left',
     html: `${K('TRACK RECORD', '實績根基')}${G(34)}
       <div class="it" data-fx="rise" ${at(U('S02', 0)[0])}><div class="ix">01</div><div>
         <div class="h3" style="font-size:50px"><span ${mk(CH('S02', 0, '國'), .5)}>國科會計畫</span></div>
@@ -76,7 +76,7 @@
   photo({ shot: 'S02', src: 'awards', tin: U('S02', 3)[0], tout: U('S02', 4)[0] - .05, x: 1430, y: 170, w: 420, h: 351, drift: -1, tag: 'EXHIBIT B', cap: '研討會優等・佳作' });
   photo({ shot: 'S02', src: 'committee', tin: U('S02', 4)[0], tout: U('S02', 5)[0] - .05, x: 1510, y: 150, w: 262, h: 423, tag: 'EXHIBIT C', cap: '高雄市政府聘書' });
   photo({ shot: 'S02', src: 'lecture', tin: U('S02', 5)[0], tout: U('S02', 6)[0] - .1, x: 1430, y: 200, w: 420, h: 281, drift: 1.5, tag: 'EXHIBIT D', cap: '校園講座現場' });
-  tb({ shot: 'S02', tin: U('S02', 6)[0] - .05, tout: END('S02'), x: 96, y: 300, w: 860,
+  tb({ shot: 'S02', tin: U('S02', 6)[0] - .05, tout: END('S02'), x: 96, y: 300, w: 860, enter: 'wipe',
     html: `${K('NEXT STEP', '期盼')}${G(26)}
       <div class="h1" ${wp(CH('S02', 6, '赴') - .1, .7)} style="font-size:128px;letter-spacing:.06em">赴美第一線</div>${G(30)}
       <div class="bd" data-fx="rise" ${at(U('S02', 7)[0])}>補足</div>
@@ -93,7 +93,7 @@
         <svg width="120" height="30" viewBox="0 0 120 30" style="overflow:visible"><path data-draw ${at(U('S03', 0)[0] + .5)} data-dur="1.2" d="M4 15 H110 M98 5 L112 15 L98 25" stroke="#8E2B2B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <div class="lat" data-fx="rise" ${at(CH('S03', 0, '至'))} style="font-size:60px">2028<span class="wine">.04</span></div></div>${G(26)}
       <div class="row" style="gap:40px">${OK('保留學籍', CH('S03', 2, '保'))}${OK('線上完成專題', CH('S03', 2, '線'))}</div>` });
-  tb({ shot: 'S03', tin: U('S03', 3)[0] - .12, tout: U('S03', 5)[0] - .1, x: 104, y: 190, w: 860,
+  tb({ shot: 'S03', tin: U('S03', 3)[0] - .12, tout: U('S03', 5)[0] - .1, x: 104, y: 190, w: 860, enter: 'wipe',
     html: `${K('WEST COAST', '美西見學站')}${G(22)}
       <div class="row" data-fx="rise" ${at(CH('S03', 3, '天') - .7)} style="align-items:baseline;gap:14px"><div class="big" data-count="101" ${at(CH('S03', 3, '天') - .7)} data-dur="1.0">0</div><div class="h2">天</div>
         <div class="sm" style="margin-left:14px;font-family:var(--num);font-size:28px">2027/09/11 – 12/20</div></div>${G(18)}
@@ -101,7 +101,7 @@
         <div class="h3" style="font-size:52px;margin-top:6px">加州大學聖塔芭芭拉分校</div></div>${G(20)}
       ${OK('已確認接待', CH('S03', 3, '確'))}` });
   photo({ shot: 'S03', src: 'ucsb', tin: CH('S03', 3, '確') - .15, tout: U('S03', 5)[0] - .1, x: 1478, y: 170, w: 396, h: 375, tag: 'ATTACHMENT', cap: 'UCSB 接待確認函' });
-  tb({ shot: 'S03', tin: U('S03', 5)[0] - .1, tout: U('S03', 6)[0] - .1, x: 104, y: 250, w: 860,
+  tb({ shot: 'S03', tin: U('S03', 5)[0] - .1, tout: U('S03', 6)[0] - .1, x: 104, y: 250, w: 860, enter: 'left',
     html: `${K('ADVISOR · UCSB', '跟隨')}${G(24)}
       <div class="lat" ${wp(U('S03', 5)[0] + .1, .8)} style="font-size:68px">Prof. Adina L. Roskies</div>
       <div class="bd" data-d=".3" style="margin-top:10px">哲學暨心理與腦科學系　特聘教授</div>${G(30)}
@@ -144,13 +144,13 @@
       const pop = (id, t0) => { const k = E.outQuint(prog(t, t0, .55)); const e = el.querySelector(id); e.style.opacity = k; e.style.transform = `translateY(${((1 - k) * 16).toFixed(2)}px)`; };
       pop('#pin2', t2); pop('#lab2', t2 + .1); pop('#m1', Math.max(MS.t0 + .4, CH('S04', 0, '不') - .05)); pop('#m2', Math.max(MS.t0 + .9, U('S04', 1)[0]));
     });
-  tb({ shot: 'S04', tin: U('S04', 2)[0] + .05, tout: U('S04', 4)[0] - .12, x: 104, y: 250, w: 800,
+  tb({ shot: 'S04', tin: U('S04', 2)[0] + .05, tout: U('S04', 4)[0] - .12, x: 104, y: 250, w: 800, enter: 'wipe',
     html: `${K('EAST COAST', '美東見學站')}${G(24)}
       <div class="lat" ${wp(U('S04', 3)[0] - .2, .8)} style="font-size:80px">Rutgers Law School</div>
       <div class="h2" data-fx="rise" ${at(U('S04', 3)[0])} style="margin-top:10px">羅格斯大學法學院</div>${G(28)}
       ${OK('已具致青年署正式邀請函', CH('S04', 2, '邀'))}` });
   photo({ shot: 'S04', src: 'rutgers', tin: CH('S04', 2, '邀') - .25, tout: U('S04', 4)[0] - .12, x: 1420, y: 180, w: 440, h: 383, tag: 'ATTACHMENT', cap: 'Rutgers Law 正式邀請函' });
-  tb({ shot: 'S04', tin: U('S04', 4)[0] - .1, tout: U('S04', 5)[0] - .1, x: 104, y: 240, w: 800,
+  tb({ shot: 'S04', tin: U('S04', 4)[0] - .1, tout: U('S04', 5)[0] - .1, x: 104, y: 240, w: 800, enter: 'left',
     html: `${K('ADVISOR · RUTGERS', '指導')}${G(24)}
       <div class="lat" ${wp(U('S04', 4)[0] + .1, .8)} style="font-size:54px">Prof. Dennis M. Patterson</div>
       <div class="bd" data-d=".3" style="margin-top:10px">法學暨法哲學講座教授</div>${G(26)}
@@ -166,13 +166,13 @@
 
   /* ================= S05a 行前 → 抵美 (speaker LEFT → type right zone) ================= */
   const st = (n, label, sub, t) => `<div class="it" data-act="${t.toFixed(3)}" style="margin-top:30px;opacity:calc(.34 + .66 * var(--act,0))">
-      <div class="ix" style="font-size:46px">${n}</div><div><div class="h2" style="font-size:60px">${label}</div><div class="sm" style="margin-top:6px">${sub}</div></div></div>`;
-  tb({ shot: 'S05a', tin: U('S05', 0)[0] - .1, tout: U('S05', 2)[0] - .1, x: 1110, y: 190, w: 760,
+      <div class="ix" style="font-size:46px">${n}</div><div><div class="h2" style="font-size:60px">${label}</div>${sub ? `<div class="sm" style="margin-top:6px">${sub}</div>` : ''}</div></div>`;
+  tb({ shot: 'S05a', tin: U('S05', 0)[0] - .1, tout: U('S05', 2)[0] - .1, x: 1110, y: 190, w: 760, enter: 'right',
     html: `${K('PRE-DEPARTURE', '行前準備')}
-      ${st('01', '結案國科會計畫', '攜帶臺灣實證數據赴美對談', U('S05', 0)[0] + .1)}
-      ${st('02', '預讀專書', '閱讀前置，釋放海外時間', U('S05', 1)[0])}
+      ${st('01', '結案國科會計畫', '', U('S05', 0)[0] + .1)}
+      ${st('02', '預讀專書', '', U('S05', 1)[0])}
       ${st('03', '自費赴西班牙', '奠基歐陸視角', CH('S05', 1, '自'))}` });
-  tb({ shot: 'S05a', tin: U('S05', 2)[0] - .05, tout: END('S05a'), x: 1110, y: 180, w: 760,
+  tb({ shot: 'S05a', tin: U('S05', 2)[0] - .05, tout: END('S05a'), x: 1110, y: 180, w: 760, enter: 'wipe',
     html: `${K('IN THE U.S.', '抵美執行')}${G(24)}
       <div class="h3" style="font-size:52px"><span data-fx="rise" ${at(CH('S05', 2, '定'))}>定期指導</span>　<span data-fx="rise" ${at(CH('S05', 2, '旁'))}>·　旁聽</span></div>${G(18)}
       <div class="row" data-fx="rise" ${at(U('S05', 3)[0])} style="align-items:baseline;gap:12px">
@@ -183,12 +183,12 @@
 
   /* ================= S05b 研究方法 (speaker right → numbered list left) ================= */
   const mt = (n, big, sub, t) => `<div class="it" data-fx="rise" ${at(t)} style="margin-top:38px"><div class="ix" style="font-size:46px">${n}</div>
-      <div><div class="h2" style="font-size:60px">${big}</div><div class="sm" style="margin-top:6px">${sub}</div></div></div>`;
-  tb({ shot: 'S05b', tin: U('S05', 5)[0] - .1, tout: END('S05b'), x: 96, y: 190, w: 860,
+      <div><div class="h2" style="font-size:60px">${big}</div>${sub ? `<div class="sm" style="margin-top:6px">${sub}</div>` : ''}</div></div>`;
+  tb({ shot: 'S05b', tin: U('S05', 5)[0] - .1, tout: END('S05b'), x: 96, y: 190, w: 860, enter: 'left',
     html: `${K('METHODS', '研究方法')}
       ${mt('01', '兩校圖書館 ＋ 公開判決', '檢索案例', U('S05', 5)[0])}
-      ${mt('02', '訪談 <span class="wine" style="font-family:var(--num)">6</span> 位專家', '法學研究者與精神鑑定實務人員', U('S05', 6)[0])}
-      ${mt('03', '完成 <span class="wine" style="font-family:var(--num)">2</span> 篇初稿', '英文比較研究', CH('S05', 6, '完'))}` });
+      ${mt('02', '訪談 <span class="wine" style="font-family:var(--num)">6</span> 位專家', '', U('S05', 6)[0])}
+      ${mt('03', '完成 <span class="wine" style="font-family:var(--num)">2</span> 篇初稿', '', CH('S05', 6, '完'))}` });
 
   /* ================= S06a 見學重在雙向交流 (zoom accent #2, speaker centre, type split around her) ================= */
   const s6 = SH('S06a');
@@ -203,11 +203,11 @@
 
   /* ================= S06b 分享臺灣 → 整合 (speaker right → type left) ================= */
   const sh = (n, label, t) => `<div class="it" data-fx="rise" ${at(t)} style="margin-top:26px"><div class="ix" style="font-size:40px">${n}</div><div class="h2" style="font-size:56px">${label}</div></div>`;
-  tb({ shot: 'S06b', tin: U('S06', 2)[0] - .05, tout: U('S06', 4)[0] - .12, x: 96, y: 250, w: 700,
+  tb({ shot: 'S06b', tin: U('S06', 2)[0] - .05, tout: U('S06', 4)[0] - .12, x: 96, y: 250, w: 700, enter: 'left',
     html: `${K('SHARE', '分享臺灣')}
       ${sh('01', '國民法官新制', CH('S06', 2, '國'))}${sh('02', '精神鑑定課題', CH('S06', 2, '精'))}${sh('03', '個人研究成果', U('S06', 3)[0] + .05)}` });
   photo({ shot: 'S06b', src: 'podium', tin: U('S06', 2)[0] + .25, tout: U('S06', 4)[0] - .12, x: 1450, y: 150, w: 372, h: 450, tag: 'PLATE', cap: '專題演講' });
-  tb({ shot: 'S06b', tin: U('S06', 4)[0] - .1, tout: END('S06b'), x: 96, y: 230, w: 700,
+  tb({ shot: 'S06b', tin: U('S06', 4)[0] - .1, tout: END('S06b'), x: 96, y: 230, w: 700, enter: 'scale',
     html: `${K('INTEGRATE', '整合')}
       <svg viewBox="0 0 520 330" width="620" height="394" style="margin-top:14px;overflow:visible">
         <g data-fx="pop" ${at(CH('S06', 4, '科'))}><circle cx="190" cy="165" r="132" fill="rgba(22,53,44,.07)" stroke="#16352C" stroke-width="4"/>
@@ -244,7 +244,7 @@
   /* ================= S07d 論文發表 → 主動交流 (speaker right → type left) ================= */
   const pub = (big, unit, label, t) => `<div class="it" data-fx="rise" ${at(t)} style="margin-top:22px;align-items:baseline"><div class="big" style="font-size:118px;min-width:250px;text-align:right">${big}</div>
       <div class="h2" style="font-size:52px">${unit}</div><div class="h3" style="font-size:48px;margin-left:10px">${label}</div></div>`;
-  tb({ shot: 'S07d', tin: U('S07', 4)[0] - .1, tout: U('S07', 6)[0] - .1, x: 60, y: 200, w: 900,
+  tb({ shot: 'S07d', tin: U('S07', 4)[0] - .1, tout: U('S07', 6)[0] - .1, x: 60, y: 200, w: 900, enter: 'wipe',
     html: `<div style="padding-left:44px">${K('PUBLICATIONS', '返國成果 03')}</div>
       ${pub('2', '篇', '深度專文', CH('S07', 4, '兩'))}${pub('中英', '文', '論文', CH('S07', 4, '中'))}${pub('3', '場', '研討會發表', U('S07', 5)[0])}` });
   photo({ shot: 'S07d', src: 'badge', tin: U('S07', 4)[0] + .3, tout: U('S07', 6)[0] - .1, x: 1460, y: 190, w: 400, h: 396, tag: 'PLATE', cap: '司法心理學研討會發表' });
@@ -264,7 +264,7 @@
           <div class="big" style="font-size:168px;margin-top:10px"><span data-count="75" ${at(CH('S08', 1, '七'))} data-dur="1.0">0</span><span style="font-size:96px">%</span></div></div>
       </div>${G(30)}
       <div class="h2" data-fx="rise" ${at(CH('S08', 1, '以'))} style="font-size:64px"><span ${mk(CH('S08', 1, '非'), .6)}>以上非個人政府獎助</span></div>` });
-  tb({ shot: 'S08a', tin: U('S08', 2)[0] - .05, tout: END('S08a'), x: 96, y: 260, w: 860,
+  tb({ shot: 'S08a', tin: U('S08', 2)[0] - .05, tout: END('S08a'), x: 96, y: 260, w: 860, enter: 'wipe',
     html: `${K('BUDGET', '經費編列')}${G(28)}
       <div class="h2" ${wp(U('S08', 2)[0] + .05, .7)} style="font-size:64px">依日支與實查報價編列</div>${G(40)}
       <div class="bd" data-fx="rise" ${at(U('S08', 3)[0])}>單日海外約</div>
@@ -285,7 +285,7 @@
   tb({ shot: 'S08c', tin: U('S08', 6)[0] - .02, tout: U('S08', 7)[0] + .05, x: 96, y: 250, w: 760, enter: 'left',
     html: `${K('BACK HOME', '帶回我國')}${G(24)}<div class="h1" ${wp(CH('S08', 6, '神') - .05, .7)} style="font-size:104px">神經法學</div>
       <div class="h1 wine" data-fx="rise" ${at(CH('S08', 6, '帶'))} style="font-size:104px"><span ${mk(CH('S08', 6, '精'), .45)}>帶回我國精進</span></div>` });
-  tb({ shot: 'S08c', tin: U('S08', 7)[0] - .05, tout: END('S08c'), x: 96, y: 330, w: 760, enter: 'left',
+  tb({ shot: 'S08c', tin: U('S08', 7)[0] - .05, tout: END('S08c'), x: 96, y: 330, w: 760, enter: 'wipe',
     html: `<div class="h1" ${wp(U('S08', 7)[0], .7)} style="font-size:96px;letter-spacing:.12em">孔令妍</div><div class="en" style="margin-top:8px">Ling-Yen Kung</div>
       <div class="bd" style="margin-top:18px;font-size:30px">國立陽明交通大學</div><div class="bd" style="font-size:30px">百川學士學位學程</div>` });
 })();

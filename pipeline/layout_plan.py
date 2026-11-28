@@ -100,7 +100,7 @@ ACCENTS = [
  ('S06a', P['S06a']['tl_in'] - 0.40, P['S06a']['tl_in'] + 2.40, FRAME['S06a'], tighter('S06a', 0.11)),
 ]
 SHOT_END = T['shots'][-1]['tl_end']
-END_CARD_T = [t for t in T['transitions'] if t['type'] == 'end'][0]['t0']
+END_CARD_T = [t for t in T['transitions'] if t['type'] == 'cover'][0]['t0']
 TOTAL = T['total']
 
 layout = dict(fps=FPS, total=TOTAL, frame=FRAME, side=SIDE, accents=ACCENTS, chapters=T['chapters'], transitions=T['transitions'],

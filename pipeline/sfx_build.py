@@ -49,17 +49,15 @@ def place(name, t, db=0.0, trim_to=None):
 PRI = []
 def pcue(name, t, db=0.0, trim_to=None): PRI.append((t, name, db, trim_to))
 for tr in T['transitions']:
-    mid = (tr['t0'] + tr['t1']) / 2
-    if tr['type'] == 'push':
-        pcue('soft', mid, -3)
-    elif tr['type'] == 'deck':
-        pcue('air', mid, -1)
-    elif tr['type'] == 'chapter_out':
-        pcue('air', mid, 0); pcue('hit', tr['t1'] - .04, -6)
-    elif tr['type'] == 'chapter_in':
-        pcue('wind', mid, -4)
-    elif tr['type'] == 'end':
-        pcue('air', mid, -1); pcue('impact', tr['t1'] + .35, -3)
+    mid = (tr['t0'] + tr['t1']) / 2; ty = tr['type']
+    if ty == 'cut': continue                                               # camera switch: no sound
+    if ty == 'rise': pcue('air', mid, -2)
+    elif ty == 'slide': pcue('soft', mid, -4)
+    elif ty == 'chapter_out': pcue('air', mid, 0); pcue('hit', tr['t1'] - .04, -6)
+    elif ty == 'chapter_in': pcue('wind', mid, -5)
+    elif ty in ('map_out', 'map_in'): pcue('soft', mid, -6)
+    elif ty == 'lift': pcue('air', mid, -3)
+    elif ty == 'cover': pcue('long', tr['t1'] + .2, -6); pcue('impact', tr['t1'] + .4, -4)
 # opening title slide: riser into the title landing, soft settle
 pcue('riser', .62, -6, trim_to=.45); pcue('hit', .64, -5); pcue('soft', 1.05, -9)
 # ---------- graphics events exported by the motion-graphics engine (gfx/cues.js) ----------

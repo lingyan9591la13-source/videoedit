@@ -55,21 +55,25 @@
     const el = o.el;
     if (!vis) { el.classList.add('hidden'); return null; }
     el.classList.remove('hidden');
-    const a = pin * (1 - pout);
-    let tx = 0, ty = 0, sc = 1;
+    let a = pin * (1 - pout);
+    let tx = 0, ty = 0, sc = 1, blur = (1 - pin) * 10 + pout * 8;
     if (o.enter === 'rise') { ty = (1 - pin) * 34 - pout * 18; sc = .975 + .025 * pin; }
-    else if (o.enter === 'left') { tx = -(1 - pin) * 60 - pout * 24; }
-    else if (o.enter === 'right') { tx = (1 - pin) * 60 + pout * 24; }
-    else if (o.enter === 'scale') { sc = .92 + .08 * pin - .03 * pout; }
+    else if (o.enter === 'left') { tx = -(1 - pin) * 70 - pout * 60; blur = (1 - pin) * 6 + pout * 6; }
+    else if (o.enter === 'right') { tx = (1 - pin) * 70 + pout * 60; blur = (1 - pin) * 6 + pout * 6; }
+    else if (o.enter === 'scale') { sc = .9 + .1 * pin + .04 * pout; }
     else if (o.enter === 'drop') { ty = -(1 - pin) * 30 - pout * 12; }
-    const blur = (1 - pin) * 10 + pout * 8;
+    if (o.enter === 'wipe') {                          // mask reveal left→right, leaves by wiping off to the right
+      const wi = E.outQuart(prog(t, o.tin, o.din + .15)), wo = E.inOutCubic(prog(t, o.tout - o.dout, o.dout));
+      el.style.clipPath = `inset(-30% ${((1 - wi) * 100).toFixed(3)}% -30% ${(wo * 100).toFixed(3)}%)`;
+      a = 1; blur = 0; tx = (1 - wi) * -18;
+    }
     el.style.opacity = a.toFixed(4);
     el.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
     el.style.filter = blur > .05 ? `blur(${blur.toFixed(2)}px)` : 'none';
     for (const k of o.kids) {
       const at = k.dataset.at != null ? +k.dataset.at : o.tin + (+k.dataset.d);
       const p = E.outQuint(prog(t, at, +(k.dataset.dur || .55)));
-      const mode = k.dataset.fx || 'rise';
+      const mode = k.dataset.fx || (o.enter === 'left' ? 'slide' : 'rise');
       k.style.opacity = p.toFixed(4);
       if (mode === 'rise') k.style.transform = `translateY(${((1 - p) * 16).toFixed(2)}px)`;
       else if (mode === 'pop') k.style.transform = `scale(${(.86 + .14 * E.outCubic(prog(t, at, .45))).toFixed(4)})`;
@@ -194,7 +198,9 @@
     const txt = c.text.replace(/，/g, '　');
     const chars = [...txt].map((ch, i) => ({ c: ch, t: (c.chars[i] || c.chars[c.chars.length - 1]).t }));
     const el = document.createElement('div'); el.className = 'cap2';
-    el.innerHTML = chars.map(o => `<span class="c">${o.c === ' ' ? '&thinsp;' : o.c}</span>`).join('');
+    const kw = new Set();
+    for (const k of (window.KEYTERMS || [])) { const i = txt.indexOf(k); if (i >= 0) { for (let j = i; j < i + k.length; j++) kw.add(j); break; } }
+    el.innerHTML = chars.map((o, i) => `<span class="c${kw.has(i) ? ' kw' : ''}">${o.c === ' ' ? '&thinsp;' : o.c}</span>`).join('');
     capBox.appendChild(el);
     return { ...c, el, spans: [...el.children], fchars: chars };
   });
@@ -283,7 +289,7 @@
   // chapter slides
   const CHAP = { 'slide:02': [2, '海外連結', 'OVERSEAS PARTNERS', '美西 UCSB　→　美東 Rutgers', 'globe'],
                  'slide:03': [3, '企劃內容', 'PLAN & METHODS', '行前準備　·　在美執行　·　雙向交流', 'notebook-pen'],
-                 'slide:04': [4, '企劃成果', 'OUTCOMES & IMPACT', '公共轉譯　·　經費必要性', 'sparkles'] };
+                 'slide:04': [4, '企劃成果', 'OUTCOMES & IMPACT', '公共轉譯　·　經費必要性', 'book-open'] };
   for (const [id, [n, title, en, sub, ic]] of Object.entries(CHAP)) {
     slide(id, `
       <div class="abs" style="left:168px;top:230px">
