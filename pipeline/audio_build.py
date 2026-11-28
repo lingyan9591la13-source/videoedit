@@ -43,13 +43,27 @@ for p in T['pieces']:
     PRE[p['id']] = onset_pre(p, _prev); _prev = p['tl_out']
 print('onset pre-roll (s):', {k: round(v, 2) for k, v in PRE.items() if v > .025})
 json.dump(PRE, open(f'{A}/onset_pre.json', 'w'))
+# audio-only tail extension: the picture has already cut to the end card on 「員」, so the last line's audio runs on
+# 0.2 s further and its fade-out falls on room tone, never on the trailing syllable
+TAIL_EXT = {T['pieces'][-1]['id']: .20}
 for p in T['pieces']:
     pre = PRE[p['id']]
-    x = src(p['clip']); a, b = int(round((p['a_in'] - pre) * SR)), int(round(p['a_out'] * SR))
+    x = src(p['clip']); a, b = int(round((p['a_in'] - pre) * SR)), int(round((p['a_out'] + TAIL_EXT.get(p['id'], 0)) * SR))
     seg = x[a:b].copy()
     fi = int(FADE_IN['default'] * SR); fo = int(FADE_OUT.get(p['id'], FADE_OUT['default']) * SR)
     seg[:fi] *= fade(fi, 'in'); seg[-fo:] *= fade(fo, 'out')
     o = int(round((p['tl_in'] - pre) * SR)); dia[o:o + len(seg)] += seg
+# clip-gain ride (dialogue editing): her closing 「委員」 trails off about 12 dB under 「謝謝」. Lift it 5 dB, with
+# 40 ms ramps, so the last words still read over the music bed. Some of the natural fall is kept.
+_last = T['captions'][-1]; _ch = _last['chars']
+RIDE = []
+if ''.join(o['c'] for o in _ch).endswith('委員'):
+    RIDE.append((_ch[-2]['t'] - .03, _ch[-1]['t'] + .36, 5.0))
+for r0, r1, gdb in RIDE:
+    a, b = int(r0 * SR), int(r1 * SR); n = int(.04 * SR)
+    env = np.ones(b - a + 2 * n, np.float32); env[:n] = fade(n, 'in'); env[-n:] = fade(n, 'out')
+    dia[a - n:b + n] *= 1 + (10 ** (gdb / 20) - 1) * env
+print('clip-gain rides:', [(round(a, 2), round(b, 2), g) for a, b, g in RIDE])
 sf.write(f'{A}/dialogue_raw.wav', dia, SR, subtype='FLOAT')
 
 # ---------------- pause attenuation (breaths / mouth noise between phrases) ----------------

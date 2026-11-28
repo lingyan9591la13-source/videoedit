@@ -40,7 +40,7 @@ PIECES = [
 INTRO_LEAD = 2.45          # timeline time of the first word (title slide lifts away 1.9-2.75 s)
 TITLE_LIFT = (1.90, 2.75)
 OUTRO_HOLD = 1.60          # picture stays on her after 「謝謝委員」 has fully decayed, then the end card covers
-END_CARD = 2.75            # seconds of end card (incl. fade to black)
+END_CARD = 3.20            # seconds of end card (her last syllable finishes over it, then the music resolves)
 DUR = {'rise': 0.75, 'chapter_out': 0.70, 'chapter_in': 0.70, 'map_out': 0.65, 'map_in': 0.65, 'slide': 0.50, 'cover': 0.90}
 TAIL = 0.12                # section transitions start this long after the last syllable has decayed
 CHAPTERS = {
@@ -95,8 +95,10 @@ def build():
         if c['id'] == 'slide:title': continue
         c['t0'] = [t['t0'] for t in trans if t['b'] == c['id']][0]; c['t1'] = [t['t1'] for t in trans if t['a'] == c['id']][0]
     last = pieces[-1]
-    t_end0 = q(last['tl_out'] + OUTRO_HOLD)
-    trans.append(dict(type='cover', t0=t_end0, t1=q(t_end0 + DUR['cover']), a=last['id'], b='slide:end'))
+    # ending: the picture cuts straight to the end card as she starts 「員」; the audio finishes the word over the card
+    toks = [t for t in load_tokens(last['clip'], last['a_in'], last['a_out']) if t['ch'] == '員']
+    t_end0 = q(toks[-1]['s'] + last['off'] - 0.03) if toks else q(last['tl_out'] + OUTRO_HOLD)
+    trans.append(dict(type='endcut', t0=t_end0, t1=t_end0, a=last['id'], b='slide:end'))
     total = q(t_end0 + END_CARD)
     chapters.append(dict(id='slide:end', part='end', t0=t_end0, t1=total))
     # ---- shot windows: from the start of the transition that brings it in, to the end of the one that takes it out

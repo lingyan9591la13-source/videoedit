@@ -71,7 +71,7 @@ for f in range(N):
     ch = next((c for c in L['chapters'] if c['t0'] <= t < c['t1']), None)
     if ch is not None and not any(s_['tl_start'] <= t < s_['tl_end'] for s_ in shots.values()):
         frames.append(dict(el=[el(ch['id'], t)], tr=None)); continue
-    if ch is not None and ch['id'] == 'slide:end' and t >= [x for x in TR if x['type'] == 'cover'][0]['t1']:
+    if ch is not None and ch['id'] == 'slide:end' and t >= [x for x in TR if x['type'] == 'endcut'][0]['t1']:
         frames.append(dict(el=[el('slide:end', t)], tr=None)); continue
     sh = next((s_ for s_ in L['shots'] if s_['tl_start'] <= t < s_['tl_end']), None)
     if sh is None:

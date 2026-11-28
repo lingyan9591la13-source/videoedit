@@ -323,7 +323,10 @@
       const { s, el, parts } = o;
       if (t < s.t0 || t > s.t1 + .02) { el.classList.add('hidden'); continue; }
       el.classList.remove('hidden');
-      const a0 = s.t0 + (o.animate === 'title' ? .12 : .22);            // content builds while the slide arrives
+      // content builds while the slide arrives; the end card is entered by a hard cut on 「員」, so its build is already
+      // under way at the cut (title mostly risen), and the rest of the lines land after it
+      const hardCut = o.animate === 'end' && (window.TL.transitions || []).some(x => x.type === 'endcut');
+      const a0 = s.t0 + (o.animate === 'title' ? .12 : hardCut ? -.30 : .22);
       parts.forEach(p => {
         const i = +p.dataset.k, at = a0 + i * (o.animate === 'title' ? .11 : .09);
         const k = E.outQuint(prog(t, at, .75));

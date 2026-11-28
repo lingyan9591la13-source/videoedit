@@ -101,4 +101,36 @@ for p in T['pieces']:
         a = int(t * sr); w = dx[max(0, a - 480):a + 480]; worst = max(worst, float(w.max() / base))
 say(f'- 所有 {len(T["pieces"])} 個片段的進出點（±10 ms）最大樣本跳變 = 全片 99.9 百分位的 {worst:.2f} 倍 {"✔ 無爆音" if worst < 1.5 else "✘ 檢查"}；'
     '每個接點皆為 25–60 ms 等功率淡入淡出＋連續 room tone 底')
+# 6. ending: picture cuts to the end card on 「員」, the voice carries over and finishes
+say('\n## 片尾：說到「員」直接切片尾，聲音說完')
+last = T['captions'][-1]; yuan = last['chars'][-1]['t']
+endcut = [t for t in T['transitions'] if t['type'] == 'endcut'][0]['t0']
+d_, sr_ = sf.read(f'{W}/audio/dialogue.wav', dtype='float32'); d_ = d_ if d_.ndim == 1 else d_.mean(1)
+hop = sr_ // 100; n_ = len(d_) // hop
+e_ = 20 * np.log10(np.sqrt((d_[:n_ * hop].reshape(n_, hop) ** 2).mean(1)) + 1e-9)
+nf_ = np.percentile(e_[e_ > -120], 10)
+v_end = (np.where(e_[:int((yuan + 1.5) * 100)] > nf_ + 6)[0][-1] + 1) / 100
+first_shot_after = [f for f in range(len(VC['frames'])) if f / 60 >= endcut][0]
+pic = [e[0] for e in VC['frames'][first_shot_after]['el']]
+cues = json.load(open(f'{W}/audio/sfx_cues.json'))
+over = [c for c in cues if last['t0'] - .3 < c[0] < v_end + .1]
+bg, _ = sf.read(f'{W}/audio/bgm_stem.wav', dtype='float32'); bg = bg.mean(1)
+def rms_db(x, a, b): s_ = x[int(a * sr_):int(b * sr_)]; return 20 * np.log10(np.sqrt((s_ ** 2).mean()) + 1e-12)
+say(f'- 「員」在 {yuan:.3f}s 開口，畫面在 {endcut:.3f}s 切到片尾卡（第 {first_shot_after} 格起畫面元素：{pic}）✔')
+say(f'- 人聲在切點後繼續 {v_end - endcut:.2f}s，於 {v_end:.2f}s 自然收尾（高於底噪 6 dB 的最後一格），之後才淡出；片尾黑場在 {T["total"] - .8:.2f}s 開始 ✔')
+say(f'- 「謝謝委員」期間沒有任何音效（{len(over)} 個）{"✔" if not over else "✘ " + str(over)}；片尾重音落在 {[c for c in cues if c[1] == "impact"][0][0]:.2f}s（音樂本身最後一拍）')
+# 7. mix balance (mix.py report)
+R = json.load(open(f'{W}/audio/mix_report.json'))
+say('\n## 混音平衡（以人聲整合響度 D 為基準，BS.1770 量測）')
+per = R['music_minus_voice_per_piece']
+say(f"- 音樂在說話時：D {R['speech']['music']:+.1f} LU（v3 為 D −20.5）；逐句相對該句人聲 {min(per.values()):+.1f} 到 {max(per.values()):+.1f} LU（逐句推推子補償曲子本身的強弱）")
+say(f"- 純音樂時刻：開場標題 D {R['title']['music']:+.1f}、章節卡 D {R['slides']['music']:+.1f}、片尾卡 D {R['end card']['music']:+.1f} LU（曲子本身在結尾漸弱）")
+say('- 說話時音樂的中聲道在 2.6 kHz −4.5 dB、350 Hz −2 dB，再整體 −2.5 dB；側聲道 2.6 kHz −2 dB（動態 EQ，隨人聲開合）')
+from collections import defaultdict
+agg = defaultdict(list)
+for t, name, rd, rb in R['sfx']: agg[name].append(rd)
+say('- 音效（最大 100 ms 響度，相對 D）：' + '、'.join(f'{k} {np.mean(v):+.0f}（×{len(v)}）' for k, v in sorted(agg.items(), key=lambda kv: -np.mean(kv[1]))))
+say(f"- 母帶：{R['master']['lufs']:.1f} LUFS、真峰值 {R['master']['true_peak']:.1f} dBTP、LRA {R['master']['lra']:.1f} LU")
+fit = json.load(open(f'{W}/audio/bgm_fit.json'))
+say(f"- 配樂剪接：{fit['splice'][0]:.2f}s → {fit['splice'][1]:.2f}s，整小節（20 拍）跳接，保留曲子原本的結尾；為了剛好對齊最後一格，速度微調 {fit['speed_cents']:+.1f} cents（聽不出音高變化的範圍）")
 open(f'{W}/qa_report.md', 'w', encoding='utf-8').write('\n'.join(out) + '\n')

@@ -282,10 +282,8 @@
     kicker: { html: '連結兩個世界的實踐者', x: 770, y: 92, align: 'right', tin: U('S08', 5)[0] + .1 } });
 
   /* ================= S08c 帶回我國 → 謝謝委員 (speaker right → type left) ================= */
-  tb({ shot: 'S08c', tin: U('S08', 6)[0] - .02, tout: U('S08', 7)[0] + .05, x: 96, y: 250, w: 760, enter: 'left',
+  tb({ shot: 'S08c', tin: U('S08', 6)[0] - .02, tout: END('S08c'), x: 96, y: 250, w: 760, enter: 'left',
     html: `${K('BACK HOME', '帶回我國')}${G(24)}<div class="h1" ${wp(CH('S08', 6, '神') - .05, .7)} style="font-size:104px">神經法學</div>
       <div class="h1 wine" data-fx="rise" ${at(CH('S08', 6, '帶'))} style="font-size:104px"><span ${mk(CH('S08', 6, '精'), .45)}>帶回我國精進</span></div>` });
-  tb({ shot: 'S08c', tin: U('S08', 7)[0] - .05, tout: END('S08c'), x: 96, y: 330, w: 760, enter: 'wipe',
-    html: `<div class="h1" ${wp(U('S08', 7)[0], .7)} style="font-size:96px;letter-spacing:.12em">孔令妍</div><div class="en" style="margin-top:8px">Ling-Yen Kung</div>
-      <div class="bd" style="margin-top:18px;font-size:30px">國立陽明交通大學</div><div class="bd" style="font-size:30px">百川學士學位學程</div>` });
+  /* sign-off name now lives on the end card: the picture cuts to it as she says 「員」 */
 })();
