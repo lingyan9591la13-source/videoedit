@@ -20,6 +20,13 @@ SIDE = {'S01a': 'R', 'S01b': 'R', 'S02': 'R', 'S03': 'R', 'S04': 'R', 'S05a': 'L
         'S07a': 'R', 'S07b': 'R', 'S07c': 'C', 'S07d': 'R', 'S08a': 'R', 'S08b': 'C', 'S08c': 'R'}
 FX = {'R': 1215, 'L': 705, 'C': 960}
 S_MIN = {'S02': 1.20, 'S04': 1.20, 'S05b': 1.22, 'S06b': 1.20, 'S07b': 1.20, 'S07d': 1.20, 'S08a': 1.18, 'S08c': 1.20}
+# revision 5: the medium shots (C139-C141) come in 6 % tighter, so less of the office chair's arms shows in the lower
+# corners. The close-ups (C142) stay as they are: they are already at the sharpness limit (S_MAX).
+# Shots carrying a document/photo insert on her right (S02, S04, S06b, S07d) keep their framing: the inserts already sit
+# right at her hair, and a tighter shot would push her under them.
+MID_PUSH = 1.06
+PUSHED = ('S05b', 'S07b', 'S08a', 'S08c')
+S_MIN = {k: (round(v * MID_PUSH, 3) if k in PUSHED else v) for k, v in S_MIN.items()}
 HEAD_MIN = 20          # output px between frame top and the top of her hair (median position)
 HEAD_PEAK = -6         # ... and at her highest 3 % of frames (at most a hair-trim on her biggest nods)
 # close-ups (MCU) may trim the crown slightly — standard close-up framing — in exchange for a more level picture

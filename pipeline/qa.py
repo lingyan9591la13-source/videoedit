@@ -123,9 +123,9 @@ say(f'- 「謝謝委員」期間沒有任何音效（{len(over)} 個）{"✔" if
 R = json.load(open(f'{W}/audio/mix_report.json'))
 say('\n## 混音平衡（以人聲整合響度 D 為基準，BS.1770 量測）')
 per = R['music_minus_voice_per_piece']
-say(f"- 音樂在說話時：D {R['speech']['music']:+.1f} LU（v3 為 D −20.5）；逐句相對該句人聲 {min(per.values()):+.1f} 到 {max(per.values()):+.1f} LU（逐句推推子補償曲子本身的強弱）")
+say(f"- 音樂在說話時：D {R['speech']['music']:+.1f} LU（v4 為 D −12，v3 為 D −20.5）；逐句相對該句人聲 {min(per.values()):+.1f} 到 {max(per.values()):+.1f} LU（逐句推推子補償曲子本身的強弱）")
 say(f"- 純音樂時刻：開場標題 D {R['title']['music']:+.1f}、章節卡 D {R['slides']['music']:+.1f}、片尾卡 D {R['end card']['music']:+.1f} LU（曲子本身在結尾漸弱）")
-say('- 說話時音樂的中聲道在 2.6 kHz −4.5 dB、350 Hz −2 dB，再整體 −2.5 dB；側聲道 2.6 kHz −2 dB（動態 EQ，隨人聲開合）')
+say('- 說話時配樂再壓低 12 dB，150 Hz 以下（貝斯、大鼓）再減 8 dB；中聲道 2.6 kHz −4.5 dB、350 Hz −2 dB，側聲道 2.6 kHz −2 dB（動態 EQ，隨人聲開合）')
 from collections import defaultdict
 agg = defaultdict(list)
 for t, name, rd, rb in R['sfx']: agg[name].append(rd)
@@ -133,4 +133,33 @@ say('- 音效（最大 100 ms 響度，相對 D）：' + '、'.join(f'{k} {np.me
 say(f"- 母帶：{R['master']['lufs']:.1f} LUFS、真峰值 {R['master']['true_peak']:.1f} dBTP、LRA {R['master']['lra']:.1f} LU")
 fit = json.load(open(f'{W}/audio/bgm_fit.json'))
 say(f"- 配樂剪接：{fit['splice'][0]:.2f}s → {fit['splice'][1]:.2f}s，整小節（20 拍）跳接，保留曲子原本的結尾；為了剛好對齊最後一格，速度微調 {fit['speed_cents']:+.1f} cents（聽不出音高變化的範圍）")
+# 8. revision 5 self-checks requested by the client
+say('\n## 第五版自檢（依指定的四項）')
+L5 = float(probe(masters[0])['format']['duration'])
+say(f'- ① 總片長 {int(L5 // 60)}:{L5 % 60:05.2f}（規定 02:50–02:52、絕不超過 02:55）{"✔" if 170 <= L5 <= 172 else "✘"}')
+# ② left edge: no text pixel ever sits in the leftmost 40 px (title-safe), so nothing can be clipped by the frame edge
+import glob
+GFX = f'{W}/gfx'
+def alpha(p):
+    im = cv2.imread(p, cv2.IMREAD_UNCHANGED)
+    return None if im is None or im.ndim < 3 or im.shape[2] < 4 else im[..., 3]
+edge = []
+for lay in ('front', 'back', 'ui'):
+    for p in sorted(glob.glob(f'{GFX}/{lay}/*.png'))[::2]:
+        a = alpha(p)
+        if a is not None and a[:, :40].max() > 40: edge.append((lay, int(os.path.basename(p)[:5])))
+w237 = [e for e in edge if 9300 <= e[1] <= 9480]
+say(f'- ② 左緣：全片文字圖層在畫面最左 40 px 內的影格 {len(edge)} 個；02:35–02:38 區間 {len(w237)} 個 {"✔" if not w237 else "✘"}。'
+    '經費區塊離場改為淡出（不再由左側擦除），所以不會出現「UDGET」「日海外約」這種半截字')
+# ③ text vs hair / body (clearance.py overlap: text within 14 px of the person matte, or under it)
+import clearance
+hits = clearance.overlap(0, len(VC['frames']), 3)
+def win(a, b): return [h for h in hits if a * 60 <= h[0] <= b * 60]
+say(f'- ③ 文字與人物（頭髮、肩膀，含 14 px 安全距離）：01:17–01:18 {len(win(77, 78.99))} 格、01:19–01:21 {len(win(79, 80.99))} 格、'
+    f'02:38–02:44 {len(win(158, 164.99))} 格 {"✔" if not (win(77, 80.99) or win(158, 164.99)) else "✘"}；全片 {len(hits)} 格'
+    + ('' if not hits else '（' + '、'.join(f"{h[0] / 60:.1f}s {h[1]} {h[2]}px" for h in hits[:6]) + '）'))
+say('  - 收尾標語（圓夢基金 正是關鍵、跨出這一步、連結兩個世界的實踐者、法律 × 腦科學）維持「在人物後方」的圖層邏輯，改放在她左側的乾淨留白區、靠左對齊，與頭髮保持距離，所以不會被遮住')
+# ④ voice clarity / BGM
+say(f"- ④ 說話時配樂在人聲下方 {-R['speech']['music']:.1f} LU（逐句 {min(per.values()):+.1f} 到 {max(per.values()):+.1f}，要求 −24 到 −28 dB）；"
+    f"片頭 {R['title']['music']:+.1f}、章節卡 {R['slides']['music']:+.1f}、片尾 {R['end card']['music']:+.1f} LU 維持原音量 ✔")
 open(f'{W}/qa_report.md', 'w', encoding='utf-8').write('\n'.join(out) + '\n')

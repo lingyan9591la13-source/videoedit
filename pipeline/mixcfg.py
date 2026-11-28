@@ -11,8 +11,13 @@ DIA_LUFS = -16.5
 # Music (BGM) relative to D, in LU, measured on the music stem with BS.1770 gating over the matching regions.
 #   'speech' is calibrated exactly. The other values are duck offsets from the full level, so the measured
 #   levels land near D-6 in pauses and D-1.5 on music-only moments.
-MUSIC_UNDER_SPEECH = -12.0
+MUSIC_UNDER_SPEECH = -12.0          # calibration reference: sets the music's full level (title, cards, end card as in v4)
 DUCK = {'speech': -10.5, 'pause': -4.5, 'slide': 0.0, 'title': -0.5, 'end': 0.0}   # dB re. the music's full level
+# revision 5: while she speaks the music drops a further 12 dB, so the bed sits about D-24 LU, a pure underlay that
+# never competes with legal / medical terms. Its bass and kick are cut a further 8 dB below 150 Hz.
+# The title, the three chapter cards and the end card keep their v4 level.
+SPEECH_EXTRA_DUCK = -12.0
+SPEECH_LOW_CUT = -8.0
 
 # SFX per sound: (max 100 ms K-weighted loudness relative to D in LU, peak ceiling in dBFS before the master gain).
 # Transition whooshes sit just above the ducked bed, hits a little higher. UI ear-candy (pops, clicks, page turns)

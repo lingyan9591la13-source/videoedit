@@ -16,6 +16,14 @@
     outExpo: t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
   };
   const prog = (t, t0, d) => clamp((t - t0) / d);
+  // revision 5: soft-edged left→right reveal. A hard clip edge caught mid-sweep reads like text cut off by the frame or
+  // by her hair ("UDGET", "Patter"); a feathered edge reads as motion.
+  function softWipe(el, p, feather = 24) {
+    if (p >= .999) { el.style.webkitMaskImage = 'none'; el.style.maskImage = 'none'; return; }
+    const e = p * (100 + feather) - feather;
+    const g = `linear-gradient(90deg, #000 ${e.toFixed(2)}%, rgba(0,0,0,0) ${(e + feather).toFixed(2)}%)`;
+    el.style.webkitMaskImage = g; el.style.maskImage = g;
+  }
   const icon = (n, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" ${extra}>${(window.ICONS || {})[n] || ''}</svg>`;
   const U = (sec, i) => window.TL.U[sec][i];          // [t0, t1] of caption unit i in section
   const CH = (sec, i, ch, nth = 0) => {                // time of a specific character inside a caption unit
@@ -62,10 +70,14 @@
     else if (o.enter === 'right') { tx = (1 - pin) * 70 + pout * 60; blur = (1 - pin) * 6 + pout * 6; }
     else if (o.enter === 'scale') { sc = .9 + .1 * pin + .04 * pout; }
     else if (o.enter === 'drop') { ty = -(1 - pin) * 30 - pout * 12; }
-    if (o.enter === 'wipe') {                          // mask reveal left→right, leaves by wiping off to the right
-      const wi = E.outQuart(prog(t, o.tin, o.din + .15)), wo = E.inOutCubic(prog(t, o.tout - o.dout, o.dout));
-      el.style.clipPath = `inset(-30% ${((1 - wi) * 100).toFixed(3)}% -30% ${(wo * 100).toFixed(3)}%)`;
-      a = 1; blur = 0; tx = (1 - wi) * -18;
+    if (o.enter === 'wipe') {                          // soft reveal left→right; leaves with a fade and a small rise
+      const wi = E.outQuart(prog(t, o.tin, o.din + .15));
+      if (!o._padded) {                                // room for glow and descenders inside the mask box
+        el.style.paddingTop = '30px'; el.style.paddingBottom = '30px'; el.style.paddingRight = '70px';
+        el.style.top = (o.y - 30) + 'px'; el.style.width = (o.w + 70) + 'px'; o._padded = true;
+      }
+      softWipe(el, wi, 22);
+      a = 1 - pout; blur = pout * 6; ty = -pout * 10; tx = (1 - wi) * -18;
     }
     el.style.opacity = a.toFixed(4);
     el.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
@@ -87,7 +99,7 @@
       if (m.dataset.uline != null) m.style.setProperty('--ul', E.inOutCubic(prog(t, +m.dataset.uline, +(m.dataset.udur || .55))).toFixed(4));
       if (m.dataset.wipe != null) {
         const p = E.outQuart(prog(t, +m.dataset.wipe, +(m.dataset.wdur || .7)));
-        m.style.clipPath = `inset(-20% ${((1 - p) * 100).toFixed(3)}% -20% 0)`;
+        softWipe(m, p, 26);
         m.style.opacity = p > 0 ? 1 : 0;
       }
     }
@@ -138,7 +150,7 @@
     if (o.shot) { const s = SH(o.shot); o.tin = Math.max(o.tin, s.c0 + .04); o.tout = Math.min(o.tout, s.c1 - .02); if (o.kicker) { o.kicker.tin = Math.max(o.kicker.tin ?? o.tin, s.c0 + .04); o.kicker.tout = Math.min(o.kicker.tout ?? o.tout, s.c1 - .02); } }
     const items = o.items || [o];
     const vin = Math.min(o.tin, o.kicker ? (o.kicker.tin ?? o.tin) : o.tin), vout = Math.max(o.tout, o.kicker ? (o.kicker.tout ?? o.tout) : o.tout);
-    const b = beat({ layer: 'back', tin: vin, tout: vout, x: 0, y: 0, w: 1920, h: 1080, html: '' });
+    const b = beat({ layer: o.layer || 'back', tin: vin, tout: vout, x: 0, y: 0, w: 1920, h: 1080, html: '' });
     b.el.style.transformOrigin = '0 0';
     const hs = items.map(it => {
       const h = document.createElement('div');
@@ -326,10 +338,13 @@
       // content builds while the slide arrives; the end card is entered by a hard cut on 「員」, so its build is already
       // under way at the cut (title mostly risen), and the rest of the lines land after it
       const hardCut = o.animate === 'end' && (window.TL.transitions || []).some(x => x.type === 'endcut');
-      const a0 = s.t0 + (o.animate === 'title' ? .12 : hardCut ? -.30 : .22);
+      // short chapter cards (revision 5: about 1.2 s on screen) build faster, so the title is complete before the push back
+      const quick = o.animate === 'chapter' && (s.t1 - s.t0) < 1.6;
+      const a0 = s.t0 + (o.animate === 'title' ? .12 : hardCut ? -.30 : quick ? .08 : .22);
+      const stg = o.animate === 'title' ? .11 : quick ? .06 : .09, pdur = quick ? .55 : .75;
       parts.forEach(p => {
-        const i = +p.dataset.k, at = a0 + i * (o.animate === 'title' ? .11 : .09);
-        const k = E.outQuint(prog(t, at, .75));
+        const i = +p.dataset.k, at = a0 + i * stg;
+        const k = E.outQuint(prog(t, at, pdur));
         if (p.classList.contains('ln')) {                              // mask reveal: glyphs rise into the line
           p.style.transform = `translateY(${((1 - k) * 105).toFixed(2)}%)`; p.style.opacity = 1;
         } else if (p.classList.contains('rule')) {
@@ -338,7 +353,7 @@
           const ai = s.t0 + .15 + (o.animate === 'title' ? (i - 6) * .2 : 0);
           for (const pth of p.querySelectorAll('path,circle,line,polyline,rect,ellipse')) {
             if (pth._len == null) { pth._len = pth.getTotalLength ? pth.getTotalLength() : 60; pth.style.strokeDasharray = `${pth._len} ${pth._len}`; }
-            pth.style.strokeDashoffset = (pth._len * (1 - E.inOutCubic(prog(t, ai, o.animate === 'title' ? 1.15 : .9)))).toFixed(2);
+            pth.style.strokeDashoffset = (pth._len * (1 - E.inOutCubic(prog(t, ai, o.animate === 'title' ? 1.15 : quick ? .7 : .9)))).toFixed(2);
           }
         } else {
           p.style.opacity = k.toFixed(4); p.style.transform = `translateX(${((1 - k) * 46).toFixed(2)}px)`;
@@ -347,7 +362,7 @@
       });
       for (const pi of el.querySelectorAll('[data-pi]')) {             // section progress bar fills for the current part
         const bar = pi.querySelector('i');
-        const p = pi.classList.contains('done') ? 1 : pi.classList.contains('on') ? E.inOutCubic(prog(t, a0 + .35, .9)) : 0;
+        const p = pi.classList.contains('done') ? 1 : pi.classList.contains('on') ? E.inOutCubic(prog(t, a0 + (quick ? .2 : .35), quick ? .6 : .9)) : 0;
         bar.style.transform = `scaleX(${p.toFixed(4)})`;
       }
       if (o.animate === 'end') el.querySelector('#fade-black').style.opacity = E.inOutSine(prog(t, window.TL.total - .8, .8)).toFixed(4);

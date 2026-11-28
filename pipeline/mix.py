@@ -14,7 +14,7 @@ import os, sys, json, subprocess, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, sosfilt_zi, iirpeak, lfilter
 from scipy.ndimage import binary_closing
 sys.path.insert(0, os.path.dirname(__file__))
-from mixcfg import SR, DIA_LUFS, MUSIC_UNDER_SPEECH, DUCK, block_power, gated, lufs, l100, to_lufs
+from mixcfg import SR, DIA_LUFS, MUSIC_UNDER_SPEECH, DUCK, SPEECH_EXTRA_DUCK, SPEECH_LOW_CUT, block_power, gated, lufs, l100, to_lufs
 SCR = os.environ['SCR']; W = f'{SCR}/work'; A = f'{W}/audio'
 T = json.load(open(f'{W}/timeline.json')); L = json.load(open(f'{W}/layout.json'))
 N = int(round(T['total'] * SR)); TOT = N / SR
@@ -101,7 +101,7 @@ if bgm_path != 'none':
     # the closing 謝謝委員 is spoken softly: the bed dips a further 5 dB under it, then blooms for the end card
     _c = T['captions'][-1]
     tgt[(tt > _c['chars'][0]['t'] - .15) & (tt < _c['chars'][-1]['t'] + .36)] = DUCK['speech'] - 5
-    g_db = smooth(tgt, up=np.where(zone, .25, .6), down=.12)  # 0.12 s attack into the duck; release 0.6 s (0.25 s on cards)
+    g_db = smooth(tgt, up=np.where(zone, .14, .6), down=.12)  # 0.12 s attack into the duck; release 0.6 s (0.14 s on the ~1.2 s chapter cards)
     gs = per_sample(10 ** (g_db / 20))[:, None]
     # ---- speech-keyed carve: dynamic EQ (parallel band-pass form, so it can move without phasing) + mid dip ----
     sp = per_sample(smooth(key.astype(float), up=.08, down=.45))
@@ -148,6 +148,18 @@ if bgm_path != 'none':
     corr2 = DIA_LUFS + MUSIC_UNDER_SPEECH - gated(zb[R['speech']])
     bgm *= 10 ** (corr2 / 20); zb = zb * 10 ** (corr2 / 10)
     print(f'music bed calibration: {corr:+.2f} dB, then {corr2:+.2f} dB after the per-line ride')
+    # ---- revision 5: a pure underlay while she speaks. From her first word to her last the bed drops a further
+    #      SPEECH_EXTRA_DUCK dB (between lines too, so it never swells in short gaps) and its bass / kick below 150 Hz
+    #      drop SPEECH_LOW_CUT dB more. Only the title, the three chapter cards and the end card keep the full level. ----
+    span = (tt > first_word - .25) & (tt < last_word + .4)
+    xt = np.where(span & ~zone, SPEECH_EXTRA_DUCK, 0.0)
+    xt = np.where(zone & key & span, SPEECH_EXTRA_DUCK, xt)            # on the cards: down only while her voice is there
+    xd = smooth(xt, up=np.where(zone, .14, .6), down=.12)
+    spk = per_sample(np.clip(xd / SPEECH_EXTRA_DUCK, 0, 1))[:, None]
+    bw_lo = butter(2, 150, 'low', fs=SR, output='sos'); bw_hi = butter(2, 150, 'high', fs=SR, output='sos')
+    lo = sosfilt(bw_lo, sosfilt(bw_lo, bgm, axis=0), axis=0); hi = sosfilt(bw_hi, sosfilt(bw_hi, bgm, axis=0), axis=0)   # LR4 split
+    bgm = (hi + lo * 10 ** (SPEECH_LOW_CUT * spk / 20)) * per_sample(10 ** (xd / 20))[:, None]
+    zb, _ = block_power(bgm)
     for k, m in R.items():
         REPORT[k] = dict(music=round(gated(zb[m]) - DIA_LUFS, 1), seconds=round(m.sum() * .1, 1))
     # per-piece check: the bed under each line, so no line gets a louder patch of the track

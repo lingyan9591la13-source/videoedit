@@ -8,10 +8,12 @@ SR = 48000
 T = json.load(open(f'{W}/timeline.json')); L = json.load(open(f'{W}/layout.json'))
 N = int(round(T['total'] * SR))
 _src = {}
+from denoise import denoise
 def src(clip):
+    """the take's audio after light voice isolation (revision 5: its own noise profile, at most -9 dB, see denoise.py)."""
     if clip not in _src:
         x, sr = sf.read(f'{W}/audio48/{clip}.wav', dtype='float32'); assert sr == SR
-        _src[clip] = x.mean(1) if x.ndim > 1 else x
+        _src[clip] = denoise((x.mean(1) if x.ndim > 1 else x).astype(np.float64), SR)
     return _src[clip]
 def fade(n, kind='in'):
     t = np.linspace(0, 1, n, dtype=np.float32); c = np.sin(t * np.pi / 2) ** 2      # equal-power-ish raised sine
@@ -105,8 +107,10 @@ rt = sosfiltfilt(butter(2, 70, 'hp', fs=SR, output='sos'), rt[:N]).astype(np.flo
 sf.write(f'{A}/roomtone.wav', rt * .55, SR, subtype='FLOAT')     # ~-5 dB under the native floor: fills gaps, never noticeable
 
 # ---------------- dialogue processing chain (ffmpeg) ----------------
-chain = ('highpass=f=75:poles=2,'
-         'equalizer=f=260:t=q:w=1.0:g=-2.0,equalizer=f=4300:t=q:w=1.2:g=1.6,equalizer=f=11000:t=q:w=0.8:g=1.0,'
+# revision 5: 4-pole high-pass at 90 Hz (the room rumble; her voice has nothing below ~150 Hz) and a broad presence
+# lift centred on 3.2 kHz (covers 2.5-4 kHz, where consonants of the legal / medical terms live)
+chain = ('highpass=f=90:poles=2,highpass=f=90:poles=2,'
+         'equalizer=f=260:t=q:w=1.0:g=-2.0,equalizer=f=3200:t=q:w=1.4:g=2.5,equalizer=f=11000:t=q:w=0.8:g=1.0,'
          'deesser=i=0.35:m=0.5:f=0.5,'
          'acompressor=threshold=-26dB:ratio=2.6:attack=6:release=140:knee=4:makeup=1,'
          'alimiter=limit=0.89:attack=3:release=60:level=false')

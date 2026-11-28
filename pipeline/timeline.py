@@ -43,12 +43,17 @@ OUTRO_HOLD = 1.60          # picture stays on her after 「謝謝委員」 has f
 END_CARD = 3.20            # seconds of end card (her last syllable finishes over it, then the music resolves)
 DUR = {'rise': 0.75, 'chapter_out': 0.70, 'chapter_in': 0.70, 'map_out': 0.65, 'map_in': 0.65, 'slide': 0.50, 'cover': 0.90}
 TAIL = 0.12                # section transitions start this long after the last syllable has decayed
+# revision 5: chapter cards are crisp and land back on the speaker as she starts the next line. 0.52 s push out,
+# a short hold, 0.50 s push back that starts 0.20 s before her first word (card 04 waits for the hidden splice).
+# Her voice is never moved; only the card gets shorter.
+CARD = dict(out_dur=.52, in_dur=.50, in_at=-.20)
 CHAPTERS = {
- 'S03':  dict(part='02', title='海外連結', en='OVERSEAS PARTNERS', sub='美西 UCSB　→　美東 Rutgers'),
+ 'S03':  dict(part='02', title='海外連結', en='OVERSEAS PARTNERS', sub='美西 UCSB　→　美東 Rutgers', **CARD),
  'S04':  dict(part='map', in_at=4.05),     # route map slide (美西 → 美東) during 「12 月下旬不離境，透過 J-1 同類別轉換」
- 'S05a': dict(part='03', title='企劃內容', en='PLAN & METHODS', sub='行前準備　·　在美執行　·　雙向交流'),
- 'S07a': dict(part='04', title='企劃成果', en='OUTCOMES & IMPACT', sub='公共轉譯　·　經費必要性'),
+ 'S05a': dict(part='03', title='企劃內容', en='PLAN & METHODS', sub='行前準備　·　在美執行　·　雙向交流', **CARD),
+ 'S07a': dict(part='04', title='企劃成果', en='OUTCOMES & IMPACT', sub='公共轉譯　·　經費必要性', **CARD),
 }
+MIN_HOLD = .15             # seconds the chapter card stands still between its two pushes
 
 def build():
     pieces = []
@@ -77,10 +82,15 @@ def build():
             c = dict(CHAPTERS[b['id']]); k = 'map' if b['tr'] == 'map' else 'chapter'
             nxt = pieces[i + 1] if (i + 1 < len(pieces) and pieces[i + 1]['tr'] == 'hidden') else b
             t0 = out_start(a)
-            t_in0 = q(max(b['tl_in'] + c.get('in_at', 0.45), (nxt['tl_in'] + 0.05) if nxt is not b else 0))
-            trans.append(dict(type=k + '_out', t0=t0, t1=q(t0 + DUR[k + '_out']), a=a['id'], b='slide:' + c['part']))
-            trans.append(dict(type=k + '_in', t0=t_in0, t1=q(t_in0 + DUR[k + '_in']), a='slide:' + c['part'], b=nxt['id']))
-            c.update(t0=t0, t1=q(t_in0 + DUR[k + '_in']), id='slide:' + c['part'], sec=b['sec']); chapters.append(c)
+            d_out = c.pop('out_dur', DUR[k + '_out']); d_in = c.pop('in_dur', DUR[k + '_in']); in_at = c.get('in_at', 0.45)
+            if nxt is not b:                 # a hidden splice follows: the card covers it, the push starts just before it
+                t_in0 = q(nxt['tl_in'] + min(in_at, 0.05))
+            else:
+                t_in0 = q(b['tl_in'] + in_at)
+            t_in0 = q(max(t_in0, t0 + d_out + MIN_HOLD))
+            trans.append(dict(type=k + '_out', t0=t0, t1=q(t0 + d_out), a=a['id'], b='slide:' + c['part']))
+            trans.append(dict(type=k + '_in', t0=t_in0, t1=q(t_in0 + d_in), a='slide:' + c['part'], b=nxt['id']))
+            c.update(t0=t0, t1=q(t_in0 + d_in), id='slide:' + c['part'], sec=b['sec']); chapters.append(c)
     # freezes may only happen while the picture is moving (never on a cut)
     for t in trans:
         d = t['t1'] - t['t0']
